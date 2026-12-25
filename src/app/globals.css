@@ -170,9 +170,9 @@ nav.tabs .tab.sel { background: var(--accent); color: var(--accent-ink); }
 }
 .row { display: flex; align-items: center; gap: 10px; }
 .spread { justify-content: space-between; }
-.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-@media (max-width: 760px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+@media (max-width: 760px) { .grid2, .grid3 { grid-template-columns: minmax(0, 1fr); } }
 .narrow { max-width: 760px; }
 .empty { color: var(--muted); text-align: center; padding: 18px 8px; font-size: 14.5px; font-family: var(--serif); font-style: italic; }
 
@@ -258,7 +258,7 @@ nav.tabs .tab.sel { background: var(--accent); color: var(--accent-ink); }
 .dot.on { background: var(--accent); border-color: var(--accent); }
 
 /* ── inputs & buttons ───────────────────────────────────────────────────── */
-input[type="text"], input[type="number"], textarea, select {
+input[type="text"], input[type="number"], input[type="date"], textarea, select {
   width: 100%; font: inherit; color: var(--ink); background: var(--chip);
   border: 1px solid var(--line); border-radius: var(--radius-sm);
   padding: 12px 14px; outline: none; transition: border-color .2s;
@@ -280,13 +280,13 @@ label.small { display: block; font-size: 13px; font-weight: 650; color: var(--mu
 .btn:active { transform: scale(.98); }
 .btn.ghost { background: var(--chip); color: var(--ink); border-color: var(--line); }
 .btn.danger { background: transparent; color: #B4553F; border-color: rgba(180,85,63,.45); }
-.iconbtn { background: none; border: none; color: var(--muted); font-size: 16px; cursor: pointer; padding: 4px 6px; }
+.iconbtn { flex: none; background: none; border: none; color: var(--muted); font-size: 16px; cursor: pointer; padding: 4px 6px; }
 .iconbtn:hover { color: var(--ink); }
 
 /* ── week & mood calendar ───────────────────────────────────────────────── */
-.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+.week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
 .daycell {
-  border: 1px solid var(--line); background: var(--chip); border-radius: 14px;
+  min-width: 0; border: 1px solid var(--line); background: var(--chip); border-radius: 14px;
   padding: 11px 2px; text-align: center; cursor: pointer; color: var(--ink); font: inherit;
   transition: border-color .2s, background .2s;
 }
@@ -298,9 +298,10 @@ label.small { display: block; font-size: 13px; font-weight: 650; color: var(--mu
 .daycell .bar > div { height: 100%; background: var(--accent); }
 .daycell.today { border-color: var(--accent); border-width: 2px; }
 .daycell.sel { background: var(--accent-soft); }
-.moodcal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.moodcal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; width: 100%; }
 .moodcal .mc {
-  aspect-ratio: 1; border-radius: 11px; display: grid; place-items: center;
+  aspect-ratio: 1; min-width: 0; width: 100%; padding: 0;
+  border-radius: 11px; display: grid; place-items: center;
   font-size: 18px; background: var(--chip); border: 1px solid var(--line);
 }
 .moodcal .mc.empty { background: transparent; border: none; }
@@ -310,14 +311,16 @@ label.small { display: block; font-size: 13px; font-weight: 650; color: var(--mu
 .item { display: flex; align-items: center; gap: 11px; padding: 13px 0; border-bottom: 1px solid var(--line); }
 .item:last-child { border-bottom: none; }
 .item .grow { flex: 1; min-width: 0; }
-.item .title { font-weight: 600; }
+.item .title { font-weight: 600; overflow-wrap: anywhere; }
+.item .meta { overflow-wrap: anywhere; }
 .item .meta { color: var(--muted); font-size: 13px; }
 .tag {
   font-size: 12px; font-weight: 700; padding: 5px 11px; border-radius: 999px;
   background: var(--accent-soft); color: var(--ink); cursor: pointer; border: none; font-family: inherit;
 }
 .milestone {
-  display: flex; gap: 9px; align-items: center; margin: 8px 0 0 4px; font-size: 14.5px;
+  display: flex; flex: 1; min-width: 0; gap: 9px; align-items: center; margin: 8px 0 0 4px; font-size: 14.5px;
+  overflow-wrap: anywhere;
   cursor: pointer; background: none; border: none; color: var(--ink);
   font-family: inherit; text-align: left; padding: 0;
 }
@@ -328,7 +331,15 @@ label.small { display: block; font-size: 13px; font-weight: 650; color: var(--mu
 .milestone.done { opacity: .6; text-decoration: line-through; }
 .milestone.done .box { background: var(--accent); border-color: var(--accent); }
 .addrow { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
-.addrow input { flex: 1; min-width: 140px; }
+.addrow input { flex: 1 1 140px; min-width: 0; }
+@media (max-width: 560px) {
+  .card { padding: 18px 16px; }
+  .addrow { flex-direction: column; align-items: stretch; }
+  .addrow input { flex: none; width: 100%; max-width: none !important; }
+  .addrow .btn { align-self: stretch; }
+  .moodcal { gap: 4px; }
+  .moodcal .mc { border-radius: 9px; font-size: 16px; }
+}
 
 /* ── home widgets ───────────────────────────────────────────────────────── */
 .widget { display: block; text-decoration: none; color: var(--ink); }
@@ -341,7 +352,7 @@ label.small { display: block; font-size: 13px; font-weight: 650; color: var(--mu
 .widget .widget-sub { color: var(--muted); font-size: 13.5px; margin-top: 4px; }
 
 /* ── theme picker ───────────────────────────────────────────────────────── */
-.vibes { display: grid; grid-template-columns: repeat(auto-fit, minmax(124px, 1fr)); gap: 11px; }
+.vibes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(124px, 100%), 1fr)); gap: 11px; }
 .vibe {
   border: 2px solid var(--line); border-radius: 16px; overflow: hidden;
   cursor: pointer; background: var(--chip); color: var(--ink);
@@ -397,7 +408,7 @@ label.small { display: block; font-size: 13px; font-weight: 650; color: var(--mu
   letter-spacing: .14em; text-transform: uppercase; font-weight: 700;
 }
 .home-habits {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr));
   gap: 10px; margin-top: 16px;
 }
 .home-habit {
@@ -430,7 +441,7 @@ label.small { display: block; font-size: 13px; font-weight: 650; color: var(--mu
 .rhythm { padding: 26px 6px 8px; text-align: center; }
 .rhythm .leaf-divider { margin-left: auto; margin-right: auto; }
 .rhythm-track {
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;
   max-width: 760px; margin: 20px auto 6px; position: relative;
 }
 .rhythm-track::before {
@@ -495,20 +506,20 @@ label.small { display: block; font-size: 13px; font-weight: 650; color: var(--mu
 }
 .day-summary { text-align: center; padding: 30px 16px 8px; }
 .summary-grid {
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px;
   max-width: 640px; margin: 20px auto 0;
 }
 .summary-big { font-family: var(--serif); font-size: clamp(24px, 5vw, 34px); font-weight: 600; }
 .summary-label { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
-@media (max-width: 560px) { .summary-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 560px) { .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* ── Week + Growth (Phase 4) ────────────────────────────────────────────── */
 .consistency-row { display: flex; align-items: center; gap: 12px; padding: 7px 0; }
-.consistency-name { flex: 0 1 180px; font-weight: 550; font-size: 15px; }
-.consistency-bar { flex: 1; }
+.consistency-name { flex: 0 1 180px; min-width: 0; overflow-wrap: anywhere; font-weight: 550; font-size: 15px; }
+.consistency-bar { flex: 1; min-width: 0; }
 .consistency-count { color: var(--muted); font-size: 13.5px; min-width: 32px; text-align: right; }
 
-.trend { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; align-items: end; }
+.trend { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; align-items: end; }
 .trend-col { display: flex; flex-direction: column; align-items: center; gap: 5px; }
 .trend-bars { display: flex; align-items: flex-end; gap: 3px; height: 96px; }
 .trend-bar { width: 11px; border-radius: 6px 6px 2px 2px; transition: height .6s ease; }
@@ -530,10 +541,10 @@ label.small { display: block; font-size: 13px; font-weight: 650; color: var(--mu
 .chip.sel { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 
 .shelf {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
   gap: 16px; margin-bottom: 18px;
 }
-.book { display: flex; flex-direction: column; gap: 8px; }
+.book { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .book-cover {
   display: flex; flex-direction: column; align-items: flex-start; gap: 5px;
   text-align: left; cursor: pointer; font: inherit; color: var(--ink);
@@ -545,8 +556,8 @@ label.small { display: block; font-size: 13px; font-weight: 650; color: var(--mu
 }
 .book-cover:hover { transform: translateY(-2px); border-color: var(--accent); }
 .book-emoji { font-size: 30px; line-height: 1; }
-.book-title { font-family: var(--serif); font-weight: 650; font-size: 17px; line-height: 1.25; }
-.book-author { color: var(--muted); font-size: 13.5px; font-style: italic; font-family: var(--serif); }
+.book-title { font-family: var(--serif); font-weight: 650; font-size: 17px; line-height: 1.25; overflow-wrap: anywhere; }
+.book-author { color: var(--muted); font-size: 13.5px; font-style: italic; font-family: var(--serif); overflow-wrap: anywhere; }
 .book-stars { color: var(--warm); letter-spacing: 2px; font-size: 14px; }
 .book-progress {
   margin-top: auto; width: 100%; height: 6px; border-radius: 99px;
@@ -555,8 +566,9 @@ label.small { display: block; font-size: 13px; font-weight: 650; color: var(--mu
 .book-progress > span { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
 .book-detail {
   background: var(--chip); border: 1px solid var(--line); border-radius: 14px;
-  padding: 14px; display: flex; flex-direction: column; gap: 4px;
+  padding: 14px; display: flex; flex-direction: column; gap: 4px; min-width: 0;
 }
+.book-detail input, .book-detail textarea { min-width: 0; }
 .star {
   background: none; border: none; cursor: pointer; font-size: 24px;
   color: var(--warm); padding: 2px 3px; line-height: 1;
@@ -567,7 +579,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .archived summary { cursor: pointer; color: var(--muted); font-weight: 600; padding: 6px 0; }
 
 .achievements {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr)); gap: 12px;
 }
 .achievement {
   text-align: center; padding: 16px 10px; border-radius: 16px;
@@ -577,6 +589,12 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .achievement-icon { font-size: 28px; line-height: 1; }
 .achievement-label { font-family: var(--serif); font-weight: 600; font-size: 14.5px; margin-top: 8px; }
 .achievement-state { color: var(--muted); font-size: 12px; margin-top: 3px; }
+
+/* ── quick to-do + today's important dates (Home dashboard) ─────────────── */
+.quick-todo .row { padding: 5px 0; }
+.today-plan { border-color: var(--accent); background: var(--accent-soft); }
+.today-plan .item { border-bottom-color: var(--line); }
+.today-plan .item:last-child { border-bottom: none; }
 
 /* ── Life + Journal (Phase 5) ───────────────────────────────────────────── */
 .month-row {
@@ -610,7 +628,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .vibe .vname { display: block; }
 .vibe .vhint { display: block; }
 .data-overview {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(104px, 100%), 1fr));
   gap: 12px; margin: 6px 0 18px;
 }
 .data-overview > div {

@@ -10,7 +10,7 @@ import Link from "next/link";
 import {
   AnimatePresence, motion, useReducedMotion, useScroll, useTransform,
 } from "framer-motion";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import Scene from "@/components/Scene";
 import { usePlanner } from "@/components/planner/PlannerProvider";
 import {
@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/primitives";
 import {
   addDays, doneCount, emptyDay, fromKey, greetingForHour, levelFor,
-  streakFor, toKey, totalXp,
+  plansForDay, streakFor, toKey, totalXp, uid,
 } from "@/lib/store";
 
 const FLOWERS = ["🌷", "🌼", "🌸", "🌻", "🪻", "🌺", "🌹", "🪷", "🌾", "🍀"];
@@ -32,7 +32,8 @@ const RHYTHM = [
 ] as const;
 
 export default function HomeView() {
-  const { state, patchDay, todayKey, hour, theme } = usePlanner();
+  const { state, patch, patchDay, todayKey, hour, theme } = usePlanner();
+  const [quickTitle, setQuickTitle] = useState("");
   const reduce = useReducedMotion();
   const heroRef = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({
@@ -61,6 +62,7 @@ export default function HomeView() {
   );
   const weekPossible = state.habits.length * 7;
 
+  const todaysPlans = plansForDay(state, todayKey);
   const activeGoal = state.goals.find((g) => !g.archived);
   const goalDone = activeGoal?.milestones.filter((m) => m.done).length ?? 0;
   const reading = state.books.find((b) => b.status === "reading");
@@ -144,6 +146,115 @@ export default function HomeView() {
           </motion.span>
         </div>
       </motion.header>
+
+      {/* ── important dates: dashboard shows them only on the day ─────── */}
+      {todaysPlans.length > 0 && (
+        <Reveal>
+          <Card className="today-plan">
+            <SectionHeading
+              title="Today 🗓️"
+              hint="An important date you saved for today."
+              action={<Link className="btn ghost" href="/life">Open Life →</Link>}
+            />
+            {todaysPlans.map((plan) => (
+              <div key={plan.id} className="item">
+                <div className="grow">
+                  <div className="title">{plan.title} 🎉</div>
+                  {plan.note && <div className="meta">{plan.note}</div>}
+                </div>
+              </div>
+            ))}
+          </Card>
+        </Reveal>
+      )}
+
+      {/* ── quick to-do: capture sudden tasks before they slip away ───── */}
+      <Reveal>
+        <Card className="quick-todo">
+          <SectionHeading
+            title="Quick to-do ✏️"
+            hint="Sudden task? Note it here. It stays until you tick it off."
+          />
+          {state.quickTasks.length === 0 && (
+            <p className="hint" style={{ margin: 0 }}>Nothing waiting. Nice and clear 🌿</p>
+          )}
+          {[...state.quickTasks]
+            .sort((a, b) => Number(a.done) - Number(b.done))
+            .map((task) => (
+              <div key={task.id} className="row" style={{ gap: 4 }}>
+                <button
+                  className={task.done ? "milestone done" : "milestone"}
+                  style={{ marginTop: 0 }}
+                  aria-pressed={task.done}
+                  onClick={() =>
+                    patch((st) => {
+                      const t = st.quickTasks.find((x) => x.id === task.id)!;
+                      t.done = !t.done;
+                      return st;
+                    })
+                  }
+                >
+                  <span className="box" aria-hidden="true">{task.done ? "✓" : ""}</span>
+                  {task.title}
+                </button>
+                <button
+                  className="iconbtn"
+                  aria-label={`Delete quick task ${task.title}`}
+                  onClick={() =>
+                    patch((st) => {
+                      st.quickTasks = st.quickTasks.filter((x) => x.id !== task.id);
+                      return st;
+                    })
+                  }
+                >
+                  ✕
+                </button>
+              </div>
+            ))}
+          <div className="addrow">
+            <input
+              type="text"
+              value={quickTitle}
+              placeholder="e.g. Call the plumber, buy batteries…"
+              aria-label="New quick task"
+              onChange={(e) => setQuickTitle(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" || !quickTitle.trim()) return;
+                patch((st) => {
+                  st.quickTasks.push({ id: uid(), title: quickTitle.trim(), done: false });
+                  return st;
+                });
+                setQuickTitle("");
+              }}
+            />
+            <Button
+              onClick={() => {
+                if (!quickTitle.trim()) return;
+                patch((st) => {
+                  st.quickTasks.push({ id: uid(), title: quickTitle.trim(), done: false });
+                  return st;
+                });
+                setQuickTitle("");
+              }}
+            >
+              Add
+            </Button>
+            {state.quickTasks.some((t) => t.done) && (
+              <Button
+                variant="ghost"
+                onClick={() =>
+                  patch((st) => {
+                    st.quickTasks = st.quickTasks.filter((t) => !t.done);
+                    return st;
+                  })
+                }
+              >
+                Clear done
+              </Button>
+            )}
+          </div>
+        </Card>
+      </Reveal>
 
       {/* ── today's garden, tendable from Home ───────────────────────── */}
       <Reveal>
@@ -351,14 +462,18 @@ export default function HomeView() {
             {activeGoal ? (
               <>
                 <div className="widget-big" style={{ fontSize: 22 }}>{activeGoal.title}</div>
-                <div style={{ marginTop: 10 }}>
-                  <ProgressBar
-                    value={activeGoal.milestones.length ? goalDone / activeGoal.milestones.length : 0}
-                    label="Goal milestone progress"
-                  />
-                </div>
+                {activeGoal.milestones.length > 0 && (
+                  <div style={{ marginTop: 10 }}>
+                    <ProgressBar
+                      value={goalDone / activeGoal.milestones.length}
+                      label="Goal milestone progress"
+                    />
+                  </div>
+                )}
                 <div className="widget-sub">
-                  {goalDone}/{activeGoal.milestones.length} milestones
+                  {activeGoal.milestones.length > 0
+                    ? `${goalDone}/${activeGoal.milestones.length} milestones`
+                    : "No milestones yet — tap to add the first step"}
                   {reading ? ` · reading “${reading.title}”` : ""}
                 </div>
               </>
