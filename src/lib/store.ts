@@ -368,3 +368,14 @@ export function greetingForHour(hour: number): string {
   if (hour >= 17 && hour < 22) return "Good evening";
   return "Good night";
 }
+
+/** Phase C: how many of the last `days` days included this habit. */
+export function habitConsistency(
+  state: PlannerState, habitId: string, todayKey: string, days = 7
+): number {
+  let count = 0;
+  for (let i = 0; i < days; i++) {
+    if (state.days[addDays(todayKey, -i)]?.doneHabits.includes(habitId)) count++;
+  }
+  return count;
+}

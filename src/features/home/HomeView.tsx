@@ -19,11 +19,10 @@ import {
 } from "@/components/ui/primitives";
 import {
   addDays, doneCount, emptyDay, fromKey, greetingForHour, levelFor,
-  plansForDay, streakFor, toKey, totalXp, uid,
+  habitConsistency, plansForDay, streakFor, toKey, totalXp, uid,
 } from "@/lib/store";
 import { spineFor } from "@/lib/books";
-
-const FLOWERS = ["🌷", "🌼", "🌸", "🌻", "🪻", "🌺", "🌹", "🪷", "🌾", "🍀"];
+import { GardenTree, HabitTiles, MoodCheckin, WaterGlass } from "@/components/planner/widgets";
 
 export default function HomeView() {
   const { state, patch, patchDay, todayKey, hour, theme, lighting } = usePlanner();
@@ -69,6 +68,15 @@ export default function HomeView() {
   const latestJournal = Object.entries(state.days)
     .filter(([, d]) => d.journal.trim())
     .sort(([a], [b]) => b.localeCompare(a))[0];
+
+  const moodHistory = Array.from({ length: 7 }, (_, i) => {
+    const key = addDays(todayKey, i - 6);
+    const d = state.days[key];
+    return { key, mood: d?.mood ?? null, energy: d?.energy ?? null };
+  });
+  const consistency = Object.fromEntries(
+    state.habits.map((h) => [h.id, habitConsistency(state, h.id, todayKey)])
+  );
 
   const toggleHabit = (id: string, habitXp: number) =>
     patchDay(todayKey, (d) => {
@@ -249,42 +257,13 @@ export default function HomeView() {
             hint="Tend habits right here — each one blooms and earns XP."
             action={<Link className="btn ghost" href="/today">Open Today →</Link>}
           />
-          <div className="garden" aria-hidden="true">
-            {state.habits.map((h, i) => {
-              const isDone = day.doneHabits.includes(h.id);
-              return (
-                <motion.span
-                  key={h.id}
-                  className={isDone ? "flower" : "flower seed"}
-                  animate={
-                    reduce ? { scale: 1 }
-                    : isDone ? { scale: [0.4, 1.25, 1], rotate: [0, -6, 0] }
-                    : { scale: 1 }
-                  }
-                  transition={{ duration: 0.55, ease: "easeOut" }}
-                >
-                  {isDone ? FLOWERS[i % FLOWERS.length] : "🌱"}
-                </motion.span>
-              );
-            })}
-          </div>
-          <div className="home-habits">
-            {state.habits.map((h) => {
-              const isDone = day.doneHabits.includes(h.id);
-              return (
-                <button
-                  key={h.id}
-                  className={isDone ? "home-habit done" : "home-habit"}
-                  aria-pressed={isDone}
-                  onClick={() => toggleHabit(h.id, h.xp)}
-                >
-                  <span aria-hidden="true">{h.icon}</span>
-                  <span className="home-habit-name">{h.name}</span>
-                  <span className="tick" aria-hidden="true">{isDone ? "✓" : ""}</span>
-                </button>
-              );
-            })}
-          </div>
+          <GardenTree habits={state.habits} doneIds={day.doneHabits} />
+          <HabitTiles
+            habits={state.habits}
+            doneIds={day.doneHabits}
+            consistency={consistency}
+            onToggle={(h) => toggleHabit(h.id, h.xp)}
+          />
           <label className="small" htmlFor="home-focus">Daily focus</label>
           <input
             id="home-focus"
@@ -303,42 +282,12 @@ export default function HomeView() {
               title="Water"
               hint={`${day.water} of ${state.settings.waterGoal} glasses — every sip counts.`}
             />
-            <div className="row" style={{ gap: 16 }}>
-              <div className="big-glass" aria-hidden="true">
-                <span
-                  className="fill"
-                  style={{ height: `${Math.min(100, (day.water / state.settings.waterGoal) * 100)}%` }}
-                />
-              </div>
-              <div>
-                <div className="widget-big">
-                  {day.water}
-                  <span style={{ fontSize: 17, color: "var(--muted)" }}>
-                    {" "}/ {state.settings.waterGoal}
-                  </span>
-                </div>
-                <div className="row" style={{ marginTop: 10 }}>
-                  <Button
-                    onClick={() =>
-                      patchDay(todayKey, (d) => {
-                        d.water = Math.min(state.settings.waterGoal, d.water + 1);
-                      })
-                    }
-                  >
-                    + One glass 💧
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    aria-label="Remove one glass"
-                    onClick={() =>
-                      patchDay(todayKey, (d) => { d.water = Math.max(0, d.water - 1); })
-                    }
-                  >
-                    −
-                  </Button>
-                </div>
-              </div>
-            </div>
+            <WaterGlass
+              water={day.water}
+              goal={state.settings.waterGoal}
+              onAdd={() => patchDay(todayKey, (d) => { d.water = d.water + 1; })}
+              onRemove={() => patchDay(todayKey, (d) => { d.water = Math.max(0, d.water - 1); })}
+            />
           </Card>
         </Reveal>
 
@@ -352,31 +301,12 @@ export default function HomeView() {
                   : "Five seconds, honestly."
               }
             />
-            <div className="faces" role="group" aria-label="Mood">
-              {MOODS.map((m, i) => (
-                <button
-                  key={m}
-                  className={day.mood === i + 1 ? "face sel" : "face"}
-                  aria-label={`Mood ${i + 1} of 5`}
-                  aria-pressed={day.mood === i + 1}
-                  onClick={() => patchDay(todayKey, (d) => { d.mood = i + 1; })}
-                >
-                  {m}
-                </button>
-              ))}
-            </div>
-            <label className="small">Energy</label>
-            <div className="dots" role="group" aria-label="Energy">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button
-                  key={n}
-                  aria-label={`Energy ${n} of 5`}
-                  aria-pressed={day.energy === n}
-                  className={(day.energy ?? 0) >= n ? "dot on" : "dot"}
-                  onClick={() => patchDay(todayKey, (d) => { d.energy = n; })}
-                />
-              ))}
-            </div>
+            <MoodCheckin
+              day={day}
+              history={moodHistory}
+              onMood={(mood) => patchDay(todayKey, (d) => { d.mood = mood; })}
+              onEnergy={(energy) => patchDay(todayKey, (d) => { d.energy = energy; })}
+            />
           </Card>
         </Reveal>
 
