@@ -31,6 +31,7 @@ export default function TodayView() {
   const reduce = useReducedMotion();
   const [breathing, setBreathing] = useState(false);
   const [breathPhase, setBreathPhase] = useState("breathe in");
+  const [breathMinutes, setBreathMinutes] = useState(1);
 
   useEffect(() => {
     if (!breathing) return;
@@ -40,10 +41,14 @@ export default function TodayView() {
     const t = setInterval(() => {
       i = (i + 1) % 4;
       setBreathPhase(phases[i]);
-      if (i === 0) setBreathCycles((c) => c + 1);
+      if (i === 0) setBreathCycles((c) => {
+        const next = c + 1;
+        if (next * 16 >= breathMinutes * 60) setBreathing(false);
+        return next;
+      });
     }, 4000);
     return () => clearInterval(t);
-  }, [breathing]);
+  }, [breathing, breathMinutes]);
 
   const day = state.days[selectedDate] ?? emptyDay();
   const isToday = selectedDate === todayKey;
@@ -340,17 +345,36 @@ export default function TodayView() {
           />
           <div className="breath-wrap">
             <motion.div
-              className="breath"
+              className="breath-petals"
               animate={
                 breathing && !reduce
-                  ? { scale: breathPhase === "breathe in" || breathPhase === "hold" ? 1.35 : 1 }
-                  : { scale: 1 }
+                  ? { scale: breathPhase === "breathe in" || breathPhase === "hold" ? 1.3 : 1,
+                      rotate: breathPhase === "breathe in" ? 12 : 0 }
+                  : { scale: 1, rotate: 0 }
               }
               transition={{ duration: 4, ease: "easeInOut" }}
-              aria-live="polite"
+              aria-hidden="true"
             >
-              {breathing ? breathPhase : "ready?"}
+              {[0, 60, 120, 180, 240, 300].map((deg) => (
+                <span key={deg} className="breath-petal" style={{ transform: `rotate(${deg}deg) translateY(-34px)` }} />
+              ))}
+              <span className="breath-centre" />
             </motion.div>
+            <div className="breath-phase" aria-live="polite">
+              {breathing ? breathPhase : "ready?"}
+            </div>
+          </div>
+          <div className="row" style={{ justifyContent: "center", marginTop: 10 }} role="group" aria-label="Breathing duration">
+            {[1, 3, 5, 10].map((m) => (
+              <button
+                key={m}
+                className={breathMinutes === m ? "chip sel" : "chip"}
+                aria-pressed={breathMinutes === m}
+                onClick={() => setBreathMinutes(m)}
+              >
+                {m} min
+              </button>
+            ))}
           </div>
           <div style={{ textAlign: "center", marginTop: 14 }}>
             <Button

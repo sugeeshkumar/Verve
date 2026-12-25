@@ -28,6 +28,7 @@ export default function GrowthView() {
   const [goalTarget, setGoalTarget] = useState("");
   const [skillName, setSkillName] = useState("");
   const [sessionDraft, setSessionDraft] = useState<Record<string, { minutes: string; note: string }>>({});
+  const [milestoneDraft, setMilestoneDraft] = useState<Record<string, string>>({});
 
   const activeGoals = state.goals.filter((g) => !g.archived);
   const archivedGoals = state.goals.filter((g) => g.archived);
@@ -56,7 +57,7 @@ export default function GrowthView() {
         <Card>
           <SectionHeading
             title="Goals"
-            hint={`${activeGoals.length} active. Press Enter in a milestone box to add it.`}
+            hint={`${activeGoals.length} active. Titles, targets and milestones are editable — tap and type.`}
           />
           {activeGoals.length === 0 && (
             <EmptyState>No goals yet. One gentle goal is enough to start 🌱</EmptyState>
@@ -67,8 +68,43 @@ export default function GrowthView() {
             return (
               <div key={g.id} className="item" style={{ alignItems: "flex-start" }}>
                 <div className="grow">
-                  <div className="title">{complete ? "🌳 " : ""}{g.title}</div>
-                  {g.target && <div className="meta">by {g.target}</div>}
+                  <div className="row" style={{ gap: 6 }}>
+                    {complete && <span aria-hidden="true">🌳</span>}
+                    <input
+                      type="text" value={g.title} aria-label="Goal title"
+                      className="goal-title-input"
+                      onChange={(e) => patch((st) => {
+                        st.goals.find((x) => x.id === g.id)!.title = e.target.value;
+                        return st;
+                      })}
+                    />
+                  </div>
+                  <div className="row goal-target-row">
+                    <input
+                      type="text" value={g.target} placeholder="By when? (words)"
+                      aria-label="Goal target"
+                      onChange={(e) => patch((st) => {
+                        st.goals.find((x) => x.id === g.id)!.target = e.target.value;
+                        return st;
+                      })}
+                    />
+                    <input
+                      type="date" value={g.targetDate ?? ""} aria-label="Goal target date"
+                      onChange={(e) => patch((st) => {
+                        const goal = st.goals.find((x) => x.id === g.id)!;
+                        if (e.target.value) goal.targetDate = e.target.value;
+                        else delete goal.targetDate;
+                        return st;
+                      })}
+                    />
+                    {g.targetDate && (
+                      <span className="meta">
+                        {g.targetDate >= todayKey
+                          ? `${Math.round((new Date(g.targetDate).getTime() - new Date(todayKey).getTime()) / 86400000)} days to go`
+                          : "date passed — adjust gently"}
+                      </span>
+                    )}
+                  </div>
                   {g.milestones.length === 0 && (
                     <div className="meta">No milestones yet — add the first small step below.</div>
                   )}
@@ -99,8 +135,16 @@ export default function GrowthView() {
                         }
                       >
                         <span className="box" aria-hidden="true">{m.done ? "✓" : ""}</span>
-                        {m.title}
                       </button>
+                      <input
+                        type="text" value={m.title} aria-label="Milestone text"
+                        className={m.done ? "milestone-input done" : "milestone-input"}
+                        onChange={(e) => patch((st) => {
+                          st.goals.find((x) => x.id === g.id)!
+                            .milestones.find((x) => x.id === m.id)!.title = e.target.value;
+                          return st;
+                        })}
+                      />
                       <button
                         className="iconbtn"
                         aria-label={`Delete milestone ${m.title}`}
@@ -121,18 +165,28 @@ export default function GrowthView() {
                       type="text"
                       placeholder="Add a milestone…"
                       aria-label={`Add milestone to ${g.title}`}
+                      value={milestoneDraft[g.id] ?? ""}
+                      onChange={(e) => setMilestoneDraft({ ...milestoneDraft, [g.id]: e.target.value })}
                       onKeyDown={(e) => {
-                        if (e.key !== "Enter") return;
-                        const v = (e.target as HTMLInputElement).value.trim();
-                        if (!v) return;
-                        patch((s) => {
-                          s.goals.find((x) => x.id === g.id)!
-                            .milestones.push({ id: uid(), title: v, done: false });
-                          return s;
-                        });
-                        (e.target as HTMLInputElement).value = "";
+                        if (e.key === "Enter") document.getElementById(`add-ms-${g.id}`)?.click();
                       }}
                     />
+                    <Button
+                      id={`add-ms-${g.id}`}
+                      variant="ghost"
+                      onClick={() => {
+                        const v = (milestoneDraft[g.id] ?? "").trim();
+                        if (!v) return;
+                        patch((st) => {
+                          st.goals.find((x) => x.id === g.id)!
+                            .milestones.push({ id: uid(), title: v, done: false });
+                          return st;
+                        });
+                        setMilestoneDraft({ ...milestoneDraft, [g.id]: "" });
+                      }}
+                    >
+                      Add step
+                    </Button>
                   </div>
                 </div>
                 <button

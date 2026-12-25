@@ -9,7 +9,7 @@ import {
   Button, Card, EmptyState, PageHeading, ProgressBar, Reveal, SectionHeading,
   fmtDate, inr,
 } from "@/components/ui/primitives";
-import { fromKey, lifeBalance, uid } from "@/lib/store";
+import { fromKey, lifeBalance, nextPlanDate, uid } from "@/lib/store";
 
 const CATEGORIES = [
   "🍚 Food", "🚌 Travel", "🏠 Home", "🛍️ Shopping", "🎬 Fun",
@@ -41,6 +41,7 @@ export default function LifeView() {
   const [planTitle, setPlanTitle] = useState("");
   const [planDate, setPlanDate] = useState("");
   const [planNote, setPlanNote] = useState("");
+  const [planRepeat, setPlanRepeat] = useState(false);
 
   const monthEntries = useMemo(
     () => state.money.filter((m) => m.date.startsWith(month)),
@@ -321,7 +322,7 @@ export default function LifeView() {
             <EmptyState>Nothing planned yet — a trip, a birthday, a small hope?</EmptyState>
           )}
           {upcoming.map((p) => {
-            const n = daysUntil(p.date);
+            const n = daysUntil(nextPlanDate(p, todayKey) ?? p.date);
             return (
               <div key={p.id} className="item">
                 <button
@@ -338,17 +339,52 @@ export default function LifeView() {
                   <span className="box" aria-hidden="true" />
                 </button>
                 <div className="grow">
-                  <div className="title">{p.title}</div>
-                  <div className="meta">
-                    {p.date ? fmtDate(p.date) : "someday"}
-                    {n !== null && (
-                      n === 0 ? " · today 🎉"
-                      : n === 1 ? " · tomorrow"
-                      : n > 1 ? ` · in ${n} days`
-                      : ` · ${-n} day${n === -1 ? "" : "s"} ago`
-                    )}
-                    {p.note ? ` · ${p.note}` : ""}
+                  <input
+                    type="text" value={p.title} aria-label="Plan title"
+                    className="goal-title-input"
+                    onChange={(e) => patch((st) => {
+                      st.plans.find((x) => x.id === p.id)!.title = e.target.value;
+                      return st;
+                    })}
+                  />
+                  <div className="row goal-target-row">
+                    <input
+                      type="date" value={p.date} aria-label="Plan date"
+                      onChange={(e) => patch((st) => {
+                        st.plans.find((x) => x.id === p.id)!.date = e.target.value;
+                        return st;
+                      })}
+                    />
+                    <button
+                      className={p.repeatYearly ? "chip sel" : "chip"}
+                      aria-pressed={!!p.repeatYearly}
+                      onClick={() => patch((st) => {
+                        const plan = st.plans.find((x) => x.id === p.id)!;
+                        if (plan.repeatYearly) delete plan.repeatYearly;
+                        else plan.repeatYearly = true;
+                        return st;
+                      })}
+                    >
+                      🔁 yearly
+                    </button>
+                    <span className="meta">
+                      {p.date ? fmtDate(nextPlanDate(p, todayKey) ?? p.date) : "someday"}
+                      {n !== null && (
+                        n === 0 ? " · today 🎉"
+                        : n === 1 ? " · tomorrow"
+                        : n > 1 ? ` · in ${n} days`
+                        : ` · ${-n} day${n === -1 ? "" : "s"} ago`
+                      )}
+                    </span>
                   </div>
+                  <input
+                    type="text" value={p.note} placeholder="Note (optional)"
+                    aria-label="Plan note"
+                    onChange={(e) => patch((st) => {
+                      st.plans.find((x) => x.id === p.id)!.note = e.target.value;
+                      return st;
+                    })}
+                  />
                 </div>
                 <button
                   className="iconbtn"
@@ -380,6 +416,13 @@ export default function LifeView() {
               aria-label="Plan note" style={{ maxWidth: 220 }}
               onChange={(e) => setPlanNote(e.target.value)}
             />
+            <button
+              className={planRepeat ? "chip sel" : "chip"}
+              aria-pressed={planRepeat}
+              onClick={() => setPlanRepeat(!planRepeat)}
+            >
+              🔁 yearly
+            </button>
             <Button
               onClick={() => {
                 if (!planTitle.trim()) return;
@@ -387,10 +430,11 @@ export default function LifeView() {
                   s.plans.push({
                     id: uid(), title: planTitle.trim(), date: planDate,
                     note: planNote.trim(), done: false,
+                    ...(planRepeat ? { repeatYearly: true } : {}),
                   });
                   return s;
                 });
-                setPlanTitle(""); setPlanDate(""); setPlanNote("");
+                setPlanTitle(""); setPlanDate(""); setPlanNote(""); setPlanRepeat(false);
               }}
             >
               Add plan

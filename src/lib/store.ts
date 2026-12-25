@@ -35,6 +35,7 @@ export interface Milestone { id: string; title: string; done: boolean; }
 export interface Goal {
   id: string; title: string; target: string; milestones: Milestone[];
   archived?: boolean; // v2
+  targetDate?: string; // Phase E, additive: YYYY-MM-DD
 }
 export interface Book {
   id: string; title: string; author: string;
@@ -55,7 +56,10 @@ export interface Skill {
   sessions: { id: string; date: string; minutes: number; note: string }[];
   icon?: string; targetMinutes?: number; // v2, Phase 4
 }
-export interface Plan { id: string; title: string; date: string; note: string; done: boolean; }
+export interface Plan {
+  id: string; title: string; date: string; note: string; done: boolean;
+  repeatYearly?: boolean; // Phase E, additive (birthdays, anniversaries)
+}
 export interface QuickTask { id: string; title: string; done: boolean; }
 
 export interface Settings {
@@ -171,6 +175,8 @@ export function validateAndMigrate(input: unknown): ValidationResult {
           .filter((m): m is Record<string, unknown> => isObj(m) && isStr(m.title))
           .map((m) => ({ id: isStr(m.id) ? m.id : uid(), title: m.title as string, done: m.done === true })),
         ...(g.archived === true ? { archived: true } : {}),
+        ...(isStr(g.targetDate) && /^\d{4}-\d{2}-\d{2}$/.test(g.targetDate)
+          ? { targetDate: g.targetDate } : {}),
       });
     } else errors.push("A goal entry is malformed.");
   }
@@ -230,7 +236,11 @@ export function validateAndMigrate(input: unknown): ValidationResult {
   const plans: Plan[] = [];
   if (Array.isArray(input.plans)) for (const p of input.plans) {
     if (isObj(p) && isStr(p.id) && isStr(p.title))
-      plans.push({ id: p.id, title: p.title, date: isStr(p.date) ? p.date : "", note: isStr(p.note) ? p.note : "", done: p.done === true });
+      plans.push({
+        id: p.id, title: p.title, date: isStr(p.date) ? p.date : "",
+        note: isStr(p.note) ? p.note : "", done: p.done === true,
+        ...(p.repeatYearly === true ? { repeatYearly: true } : {}),
+      });
   }
 
   const quickTasks: QuickTask[] = [];
@@ -334,7 +344,22 @@ export function doneCount(state: PlannerState, day: DayEntry): number {
 
 /** Plans & important dates to surface on the dashboard: only on their day. */
 export function plansForDay(state: PlannerState, dayKey: string): Plan[] {
-  return state.plans.filter((p) => !p.done && p.date === dayKey);
+  return state.plans.filter((p) => {
+    if (p.done || !p.date) return false;
+    if (p.date === dayKey) return true;
+    // Yearly repeats (birthdays) land on the same month-day every year.
+    return p.repeatYearly === true && p.date.slice(5) === dayKey.slice(5);
+  });
+}
+
+/** Next occurrence of a plan on/after todayKey, or null. Yearly plans roll
+ *  forward to next year once this year's date has passed. */
+export function nextPlanDate(plan: Plan, todayKey: string): string | null {
+  if (plan.done || !plan.date) return null;
+  if (!plan.repeatYearly) return plan.date >= todayKey ? plan.date : null;
+  const thisYear = `${todayKey.slice(0, 4)}-${plan.date.slice(5)}`;
+  if (thisYear >= todayKey) return thisYear;
+  return `${Number(todayKey.slice(0, 4)) + 1}-${plan.date.slice(5)}`;
 }
 
 export function streakFor(state: PlannerState, todayKey: string): number {

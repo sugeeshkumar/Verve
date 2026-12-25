@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/primitives";
 import {
   addDays, doneCount, emptyDay, fromKey, greetingForHour, levelFor,
-  habitConsistency, plansForDay, streakFor, toKey, totalXp, uid,
+  habitConsistency, nextPlanDate, plansForDay, streakFor, toKey, totalXp, uid,
 } from "@/lib/store";
 import { spineFor } from "@/lib/books";
 import { GardenTree, HabitTiles, MoodCheckin, WaterGlass } from "@/components/planner/widgets";
@@ -55,6 +55,14 @@ export default function HomeView() {
   const weekPossible = state.habits.length * 7;
 
   const todaysPlans = plansForDay(state, todayKey);
+  const upcoming = state.plans
+    .map((plan) => ({ plan, date: nextPlanDate(plan, addDays(todayKey, 1)) }))
+    .filter((x): x is { plan: typeof x.plan; date: string } => x.date !== null)
+    .sort((a, b) => a.date.localeCompare(b.date))[0];
+  const openTasks = state.quickTasks.filter((t) => !t.done).length;
+  const nextMilestone = state.goals
+    .filter((g) => !g.archived)
+    .flatMap((g) => g.milestones.filter((m) => !m.done).map((m) => ({ goal: g, milestone: m })))[0];
   const activeGoal = state.goals.find((g) => !g.archived);
   const goalDone = activeGoal?.milestones.filter((m) => m.done).length ?? 0;
   const reading = state.books.find((b) => b.status === "reading");
@@ -156,6 +164,30 @@ export default function HomeView() {
                 </div>
               </div>
             ))}
+          </Card>
+        </Reveal>
+      )}
+
+      {(upcoming || openTasks > 0 || nextMilestone) && (
+        <Reveal>
+          <Card className="coming-up">
+            <div className="coming-up-row">
+              <span className="coming-up-label">Coming up</span>
+              {upcoming && (
+                <Link href="/life" className="coming-up-item">
+                  🗓️ {upcoming.plan.title} · {fmtDate(upcoming.date)}
+                </Link>
+              )}
+              {openTasks > 0 && (
+                <span className="coming-up-item">✏️ {openTasks} quick task{openTasks === 1 ? "" : "s"} open</span>
+              )}
+              {nextMilestone && (
+                <Link href="/growth" className="coming-up-item">
+                  🎯 Next step: {nextMilestone.milestone.title}
+                </Link>
+              )}
+              <Link href="/today" className="coming-up-item">🪷 Breathe for a minute</Link>
+            </div>
           </Card>
         </Reveal>
       )}
