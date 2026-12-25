@@ -11,8 +11,8 @@ import {
   fmtDate,
 } from "@/components/ui/primitives";
 import { uid } from "@/lib/store";
+import Bookshelf from "./Bookshelf";
 
-const COVERS = ["📗", "📘", "📕", "📙", "📓", "🌿", "🌊", "🌙", "🦉", "🌸"];
 const SKILL_ICONS = ["🌱", "🎹", "💻", "🗣️", "🎨", "📐", "🏃", "🧘", "🍳", "📷"];
 
 function fmtMinutes(mins: number) {
@@ -26,16 +26,11 @@ export default function GrowthView() {
   const { state, patch, todayKey } = usePlanner();
   const [goalTitle, setGoalTitle] = useState("");
   const [goalTarget, setGoalTarget] = useState("");
-  const [bookTitle, setBookTitle] = useState("");
-  const [bookAuthor, setBookAuthor] = useState("");
-  const [bookFilter, setBookFilter] = useState<"all" | "want" | "reading" | "finished">("all");
-  const [openBook, setOpenBook] = useState<string | null>(null);
   const [skillName, setSkillName] = useState("");
   const [sessionDraft, setSessionDraft] = useState<Record<string, { minutes: string; note: string }>>({});
 
   const activeGoals = state.goals.filter((g) => !g.archived);
   const archivedGoals = state.goals.filter((g) => g.archived);
-  const books = state.books.filter((b) => bookFilter === "all" || b.status === bookFilter);
   const totalStudy = state.skills.reduce(
     (sum, sk) => sum + sk.sessions.reduce((s, x) => s + x.minutes, 0), 0
   );
@@ -226,208 +221,7 @@ export default function GrowthView() {
         </Card>
       </Reveal>
 
-      {/* ── bookshelf ─────────────────────────────────────────────────── */}
-      <Reveal>
-        <Card>
-          <SectionHeading
-            title="Bookshelf 📚"
-            hint="Tap the tag to move a book along: want → reading → finished. Tap a book for progress, rating and notes."
-          />
-          <div className="filterrow" role="group" aria-label="Filter books">
-            {(["all", "want", "reading", "finished"] as const).map((f) => (
-              <button
-                key={f}
-                className={bookFilter === f ? "chip sel" : "chip"}
-                aria-pressed={bookFilter === f}
-                onClick={() => setBookFilter(f)}
-              >
-                {f} ({f === "all" ? state.books.length : state.books.filter((b) => b.status === f).length})
-              </button>
-            ))}
-          </div>
-          {books.length === 0 && (
-            <EmptyState>
-              {state.books.length === 0 ? "Nothing on the shelf yet." : "No books in this pile."}
-            </EmptyState>
-          )}
-          <div className="shelf">
-            {books.map((b) => (
-              <div key={b.id} className="book">
-                <button
-                  className="book-cover"
-                  aria-label={`${b.title}${b.author ? ` by ${b.author}` : ""}. Tap for details.`}
-                  aria-expanded={openBook === b.id}
-                  onClick={() => setOpenBook(openBook === b.id ? null : b.id)}
-                >
-                  <span className="book-emoji" aria-hidden="true">{b.cover || "📗"}</span>
-                  <span className="book-title">{b.title}</span>
-                  {b.author && <span className="book-author">{b.author}</span>}
-                  {b.rating ? (
-                    <span className="book-stars" aria-label={`Rated ${b.rating} of 5`}>
-                      {"★".repeat(b.rating)}{"☆".repeat(5 - b.rating)}
-                    </span>
-                  ) : null}
-                  {b.status === "reading" && typeof b.progress === "number" && (
-                    <span className="book-progress">
-                      <span style={{ width: `${b.progress}%` }} />
-                    </span>
-                  )}
-                </button>
-                <div className="row" style={{ justifyContent: "space-between" }}>
-                  <button
-                    className="tag"
-                    aria-label={`${b.title} status: ${b.status}. Tap to change.`}
-                    onClick={() =>
-                      patch((s) => {
-                        const book = s.books.find((x) => x.id === b.id)!;
-                        book.status =
-                          book.status === "want" ? "reading"
-                          : book.status === "reading" ? "finished" : "want";
-                        if (book.status === "finished") book.progress = 100;
-                        return s;
-                      })
-                    }
-                  >
-                    {b.status}
-                  </button>
-                  <button
-                    className="iconbtn"
-                    aria-label={`Delete book ${b.title}`}
-                    onClick={() =>
-                      patch((s) => { s.books = s.books.filter((x) => x.id !== b.id); return s; })
-                    }
-                  >
-                    ✕
-                  </button>
-                </div>
-
-                {openBook === b.id && (
-                  <div className="book-detail">
-                    <label className="small">Cover</label>
-                    <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>
-                      {COVERS.map((c) => (
-                        <button
-                          key={c}
-                          className={(b.cover || "📗") === c ? "face sel" : "face"}
-                          style={{ width: 38, height: 38, fontSize: 18 }}
-                          aria-label={`Cover ${c}`}
-                          aria-pressed={(b.cover || "📗") === c}
-                          onClick={() =>
-                            patch((s) => {
-                              s.books.find((x) => x.id === b.id)!.cover = c;
-                              return s;
-                            })
-                          }
-                        >
-                          {c}
-                        </button>
-                      ))}
-                    </div>
-                    <label className="small" htmlFor={`author-${b.id}`}>Author</label>
-                    <input
-                      id={`author-${b.id}`}
-                      type="text"
-                      value={b.author}
-                      placeholder="Author"
-                      onChange={(e) =>
-                        patch((s) => {
-                          s.books.find((x) => x.id === b.id)!.author = e.target.value;
-                          return s;
-                        })
-                      }
-                    />
-                    <label className="small" htmlFor={`progress-${b.id}`}>
-                      Progress — {b.progress ?? 0}%
-                    </label>
-                    <input
-                      id={`progress-${b.id}`}
-                      type="range"
-                      min={0}
-                      max={100}
-                      step={5}
-                      value={b.progress ?? 0}
-                      onChange={(e) =>
-                        patch((s) => {
-                          const book = s.books.find((x) => x.id === b.id)!;
-                          book.progress = Number(e.target.value);
-                          if (book.progress > 0 && book.status === "want") book.status = "reading";
-                          if (book.progress === 100) book.status = "finished";
-                          return s;
-                        })
-                      }
-                    />
-                    <label className="small">Rating</label>
-                    <div className="row" role="group" aria-label={`Rate ${b.title}`}>
-                      {[1, 2, 3, 4, 5].map((n) => (
-                        <button
-                          key={n}
-                          className="star"
-                          aria-label={`${n} star${n === 1 ? "" : "s"}`}
-                          aria-pressed={b.rating === n}
-                          onClick={() =>
-                            patch((s) => {
-                              const book = s.books.find((x) => x.id === b.id)!;
-                              book.rating = book.rating === n ? null : n;
-                              return s;
-                            })
-                          }
-                        >
-                          {(b.rating ?? 0) >= n ? "★" : "☆"}
-                        </button>
-                      ))}
-                    </div>
-                    <label className="small" htmlFor={`notes-${b.id}`}>Notes</label>
-                    <textarea
-                      id={`notes-${b.id}`}
-                      rows={3}
-                      value={b.notes ?? ""}
-                      placeholder="A line you loved, a thought it left you with…"
-                      onChange={(e) =>
-                        patch((s) => {
-                          s.books.find((x) => x.id === b.id)!.notes = e.target.value;
-                          return s;
-                        })
-                      }
-                    />
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-          <div className="addrow">
-            <input
-              type="text"
-              value={bookTitle}
-              placeholder="Book title"
-              aria-label="Book title"
-              onChange={(e) => setBookTitle(e.target.value)}
-            />
-            <input
-              type="text"
-              value={bookAuthor}
-              placeholder="Author (optional)"
-              aria-label="Book author"
-              style={{ maxWidth: 200 }}
-              onChange={(e) => setBookAuthor(e.target.value)}
-            />
-            <Button
-              onClick={() => {
-                if (!bookTitle.trim()) return;
-                patch((s) => {
-                  s.books.push({
-                    id: uid(), title: bookTitle.trim(), author: bookAuthor.trim(),
-                    status: "want", cover: COVERS[s.books.length % COVERS.length],
-                  });
-                  return s;
-                });
-                setBookTitle(""); setBookAuthor("");
-              }}
-            >
-              Add book
-            </Button>
-          </div>
-        </Card>
-      </Reveal>
+      <Bookshelf />
 
       {/* ── learning ──────────────────────────────────────────────────── */}
       <Reveal>

@@ -21,6 +21,7 @@ import {
   addDays, doneCount, emptyDay, fromKey, greetingForHour, levelFor,
   plansForDay, streakFor, toKey, totalXp, uid,
 } from "@/lib/store";
+import { spineFor } from "@/lib/books";
 
 const FLOWERS = ["🌷", "🌼", "🌸", "🌻", "🪻", "🌺", "🌹", "🪷", "🌾", "🍀"];
 
@@ -483,6 +484,26 @@ export default function HomeView() {
                 <div className="widget-sub">
                   {reading ? `Reading “${reading.title}”` : "Goals and books live here"}
                 </div>
+              </>
+            )}
+            {state.books.length > 0 && (
+              <>
+                <div className="mini-shelf" aria-hidden="true">
+                  {state.books.slice(0, 9).map((b) => {
+                    const sp = spineFor(b);
+                    return (
+                      <span
+                        key={b.id} className="mini-spine"
+                        style={{
+                          width: Math.round(sp.width * 0.42),
+                          height: Math.round(sp.height * 0.32),
+                          background: sp.colour.bg,
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+                <div className="mini-shelf-plank" aria-hidden="true" />
               </>
             )}
           </Link>

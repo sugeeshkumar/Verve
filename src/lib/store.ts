@@ -40,6 +40,11 @@ export interface Book {
   id: string; title: string; author: string;
   status: "want" | "reading" | "finished";
   progress?: number; rating?: number | null; notes?: string; cover?: string; // v2
+  // Phase A (reference bookshelf) — all additive/optional, old data loads fine:
+  spineColor?: string;   // manual spine colour (palette id in lib/books.ts)
+  pages?: number;        // total pages, when known (page-based progress)
+  currentPage?: number;  // current page, when known
+  finishedAt?: string;   // YYYY-MM-DD the book was finished
 }
 export interface MoneyEntry {
   id: string; date: string; label: string; amount: number;
@@ -144,8 +149,8 @@ export function validateAndMigrate(input: unknown): ValidationResult {
     if (isObj(raw.habitXp))
       for (const [id, xp] of Object.entries(raw.habitXp)) if (isNum(xp)) habitXp[id] = xp;
     days[key] = {
-      mood: isNum(raw.mood) ? raw.mood : null,
-      energy: isNum(raw.energy) ? raw.energy : null,
+      mood: isNum(raw.mood) ? Math.min(5, Math.max(1, Math.round(raw.mood))) : null,
+      energy: isNum(raw.energy) ? Math.min(5, Math.max(1, Math.round(raw.energy))) : null,
       water: isNum(raw.water) ? raw.water : 0,
       sleepMinutes: isNum(raw.sleepMinutes) ? raw.sleepMinutes : null,
       goodThings: [isStr(gt[0]) ? gt[0] : "", isStr(gt[1]) ? gt[1] : "", isStr(gt[2]) ? gt[2] : ""],
@@ -178,9 +183,17 @@ export function validateAndMigrate(input: unknown): ValidationResult {
         id: b.id, title: b.title, author: isStr(b.author) ? b.author : "",
         status: b.status === "reading" || b.status === "finished" ? b.status : "want",
         ...(isNum(b.progress) ? { progress: Math.min(100, Math.max(0, b.progress)) } : {}),
-        ...(isNum(b.rating) ? { rating: b.rating } : {}),
+        ...(isNum(b.rating) ? { rating: Math.min(5, Math.max(1, Math.round(b.rating))) } : {}),
         ...(isStr(b.notes) ? { notes: b.notes } : {}),
         ...(isStr(b.cover) ? { cover: b.cover } : {}),
+        ...(isStr(b.spineColor) ? { spineColor: b.spineColor } : {}),
+        ...(isNum(b.pages) && b.pages > 0 ? { pages: Math.round(b.pages) } : {}),
+        ...(isNum(b.currentPage) && b.currentPage >= 0
+          ? { currentPage: Math.min(Math.round(b.currentPage),
+              isNum(b.pages) && b.pages > 0 ? Math.round(b.pages) : Math.round(b.currentPage)) }
+          : {}),
+        ...(isStr(b.finishedAt) && /^\d{4}-\d{2}-\d{2}$/.test(b.finishedAt)
+          ? { finishedAt: b.finishedAt } : {}),
       });
     } else errors.push("A book entry is malformed.");
   }
