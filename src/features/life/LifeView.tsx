@@ -269,7 +269,7 @@ export default function LifeView() {
         <Card>
           <SectionHeading
             title="Plans & important dates 🗓️"
-            hint="Things you're looking forward to, and dates worth remembering."
+            hint="Things you're looking forward to. On the day itself, it also appears on your Home dashboard."
           />
           {upcoming.length === 0 && (
             <EmptyState>Nothing planned yet — a trip, a birthday, a small hope?</EmptyState>

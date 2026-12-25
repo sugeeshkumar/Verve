@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import {
   STORAGE_KEY, BACKUP_KEY, addDays, clearAllData, defaultState, doneCount,
   emptyDay, greetingForHour, levelFor, load, plannerDate, save, streakFor,
-  themeForHour, totalXp, validateAndMigrate,
+  plansForDay, themeForHour, totalXp, validateAndMigrate,
 } from "../src/lib/store.ts";
 
 const v1 = JSON.parse(readFileSync(new URL("./fixtures/v1-backup.json", import.meta.url)));
@@ -200,4 +200,18 @@ test("streak counts back from today, or yesterday if today is untouched", () => 
   assert.equal(streakFor(state, "2026-12-25"), 3);
   assert.equal(streakFor(state, "2026-12-28"), 0); // gap breaks it
   assert.equal(streakFor(defaultState(), "2026-12-25"), 0);
+});
+
+test("dashboard plans show only on their day (sample data)", () => {
+  const state = defaultState();
+  state.plans.push(
+    { id: "today", title: "Amma's birthday", date: "2026-12-25", note: "Flowers", done: false },
+    { id: "tomorrow", title: "Trip", date: "2026-12-26", note: "", done: false },
+    { id: "yesterday", title: "Old plan", date: "2026-12-24", note: "", done: false },
+    { id: "done-today", title: "Already done", date: "2026-12-25", note: "", done: true },
+    { id: "someday", title: "Someday", date: "", note: "", done: false },
+  );
+  assert.deepEqual(plansForDay(state, "2026-12-25").map((p) => p.id), ["today"]);
+  assert.deepEqual(plansForDay(state, "2026-12-26").map((p) => p.id), ["tomorrow"]);
+  assert.deepEqual(plansForDay(state, "2026-12-27"), []);
 });

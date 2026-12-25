@@ -74,6 +74,9 @@ export default function GrowthView() {
                 <div className="grow">
                   <div className="title">{complete ? "🌳 " : ""}{g.title}</div>
                   {g.target && <div className="meta">by {g.target}</div>}
+                  {g.milestones.length === 0 && (
+                    <div className="meta">No milestones yet — add the first small step below.</div>
+                  )}
                   {g.milestones.length > 0 && (
                     <div style={{ margin: "10px 0 4px", maxWidth: 340 }}>
                       <ProgressBar

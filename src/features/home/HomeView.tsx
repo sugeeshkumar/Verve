@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/primitives";
 import {
   addDays, doneCount, emptyDay, fromKey, greetingForHour, levelFor,
-  streakFor, toKey, totalXp,
+  plansForDay, streakFor, toKey, totalXp,
 } from "@/lib/store";
 
 const FLOWERS = ["🌷", "🌼", "🌸", "🌻", "🪻", "🌺", "🌹", "🪷", "🌾", "🍀"];
@@ -61,6 +61,7 @@ export default function HomeView() {
   );
   const weekPossible = state.habits.length * 7;
 
+  const todaysPlans = plansForDay(state, todayKey);
   const activeGoal = state.goals.find((g) => !g.archived);
   const goalDone = activeGoal?.milestones.filter((m) => m.done).length ?? 0;
   const reading = state.books.find((b) => b.status === "reading");
@@ -144,6 +145,27 @@ export default function HomeView() {
           </motion.span>
         </div>
       </motion.header>
+
+      {/* ── important dates: dashboard shows them only on the day ─────── */}
+      {todaysPlans.length > 0 && (
+        <Reveal>
+          <Card className="today-plan">
+            <SectionHeading
+              title="Today 🗓️"
+              hint="An important date you saved for today."
+              action={<Link className="btn ghost" href="/life">Open Life →</Link>}
+            />
+            {todaysPlans.map((plan) => (
+              <div key={plan.id} className="item">
+                <div className="grow">
+                  <div className="title">{plan.title} 🎉</div>
+                  {plan.note && <div className="meta">{plan.note}</div>}
+                </div>
+              </div>
+            ))}
+          </Card>
+        </Reveal>
+      )}
 
       {/* ── today's garden, tendable from Home ───────────────────────── */}
       <Reveal>
@@ -351,14 +373,18 @@ export default function HomeView() {
             {activeGoal ? (
               <>
                 <div className="widget-big" style={{ fontSize: 22 }}>{activeGoal.title}</div>
-                <div style={{ marginTop: 10 }}>
-                  <ProgressBar
-                    value={activeGoal.milestones.length ? goalDone / activeGoal.milestones.length : 0}
-                    label="Goal milestone progress"
-                  />
-                </div>
+                {activeGoal.milestones.length > 0 && (
+                  <div style={{ marginTop: 10 }}>
+                    <ProgressBar
+                      value={goalDone / activeGoal.milestones.length}
+                      label="Goal milestone progress"
+                    />
+                  </div>
+                )}
                 <div className="widget-sub">
-                  {goalDone}/{activeGoal.milestones.length} milestones
+                  {activeGoal.milestones.length > 0
+                    ? `${goalDone}/${activeGoal.milestones.length} milestones`
+                    : "No milestones yet — tap to add the first step"}
                   {reading ? ` · reading “${reading.title}”` : ""}
                 </div>
               </>

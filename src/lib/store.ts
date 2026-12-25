@@ -311,6 +311,11 @@ export function doneCount(state: PlannerState, day: DayEntry): number {
   return day.doneHabits.filter((id) => ids.has(id)).length;
 }
 
+/** Plans & important dates to surface on the dashboard: only on their day. */
+export function plansForDay(state: PlannerState, dayKey: string): Plan[] {
+  return state.plans.filter((p) => !p.done && p.date === dayKey);
+}
+
 export function streakFor(state: PlannerState, todayKey: string): number {
   let streak = 0;
   let cursor = (state.days[todayKey]?.doneHabits.length ?? 0) > 0 ? todayKey : addDays(todayKey, -1);
