@@ -1022,3 +1022,19 @@ a.coming-up-item:hover { text-decoration: underline; }
 .journal-dot.wrote { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
 .journal-dot.today { outline: 2px solid var(--warm); outline-offset: 2px; }
 .journal-dot:disabled { opacity: .35; cursor: default; }
+
+/* ── Home GSAP prototype: drifting leaves / fireflies in the landscape ──
+   Motion itself lives in src/features/home/homeMotion.ts (GSAP). These are
+   only the particles it moves; reduced-motion users never see them drift
+   (the hook is gated) and the static leaves are hidden for them too. */
+.home-drift { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
+.home-drift span { position: absolute; opacity: .55; will-change: transform; }
+.home-drift .leaf { font-size: 15px; filter: saturate(.85); }
+.home-drift .firefly {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: #ffe9a8; box-shadow: 0 0 10px 3px rgba(255, 233, 168, .55);
+}
+.home-motion .garden-tree-svg text { transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: reduce) {
+  .home-drift { display: none; }
+}
