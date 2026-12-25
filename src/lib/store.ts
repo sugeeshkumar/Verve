@@ -1,100 +1,91 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // store.ts — the ONLY place that knows where data lives.
 //
-// v1 is local-first: everything is one JSON object in localStorage.
-// To add cloud sync / sharing later, reimplement load()/save() against
-// Supabase (or any API) and keep the PlannerState shape — the UI won't change.
+// Local-first: everything is one JSON object in localStorage under the
+// original key `cozy-planner-v1` (the key never changes — renaming it would
+// orphan existing data). The schema inside is versioned; validateAndMigrate()
+// upgrades older data additively.
+//
+// Data-safety rules (Phase 1):
+//  • Corrupt/unrecognised data is NEVER overwritten automatically. load()
+//    reports it and the UI pauses saving until the user decides.
+//  • Before a migration writes anything, the original raw JSON is copied to
+//    a one-time backup key.
+//  • Import is deep-validated; v1 exports remain importable forever.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export type ThemeId = "meadow" | "coral" | "koi" | "night" | "christmas";
 
-export interface Habit {
-  id: string;
-  name: string;
-  icon: string;
-  xp: number;
-}
+export interface Habit { id: string; name: string; icon: string; xp: number; }
 
 export interface DayEntry {
-  mood: number | null; // 1..5
-  energy: number | null; // 1..5
-  water: number; // glasses
+  mood: number | null;
+  energy: number | null;
+  water: number;
   sleepMinutes: number | null;
   goodThings: [string, string, string];
   journal: string;
-  doneHabits: string[]; // habit ids completed that day
+  doneHabits: string[];
+  /** XP snapshot at completion time; history stays immutable. */
+  habitXp?: Record<string, number>;
+  focus?: string; // v2
 }
 
-export interface Milestone {
-  id: string;
-  title: string;
-  done: boolean;
-}
-
+export interface Milestone { id: string; title: string; done: boolean; }
 export interface Goal {
-  id: string;
-  title: string;
-  target: string; // free text, e.g. "Dec 2027"
-  milestones: Milestone[];
+  id: string; title: string; target: string; milestones: Milestone[];
+  archived?: boolean; // v2
 }
-
 export interface Book {
-  id: string;
-  title: string;
-  author: string;
+  id: string; title: string; author: string;
   status: "want" | "reading" | "finished";
+  progress?: number; rating?: number | null; notes?: string; cover?: string; // v2
 }
-
 export interface MoneyEntry {
-  id: string;
-  date: string; // yyyy-mm-dd
-  label: string;
-  amount: number;
-  type: "in" | "out" | "save";
+  id: string; date: string; label: string; amount: number;
+  type: "in" | "out" | "save"; category?: string; // v2
 }
+export interface Skill {
+  id: string; name: string;
+  sessions: { id: string; date: string; minutes: number; note: string }[];
+  icon?: string; targetMinutes?: number; // v2, Phase 4
+}
+export interface Plan { id: string; title: string; date: string; note: string; done: boolean; }
 
 export interface Settings {
   name: string;
   themeMode: "auto" | "fixed";
   fixedTheme: ThemeId;
   waterGoal: number;
-  previewHour: number | null; // dev/preview override for time-of-day
+  // previewHour lived here in v1; v2 keeps it session-only. Migration strips it.
 }
 
 export interface PlannerState {
-  version: 1;
+  version: 2;
   settings: Settings;
   habits: Habit[];
-  days: Record<string, DayEntry>; // key: yyyy-mm-dd
+  days: Record<string, DayEntry>;
   goals: Goal[];
   books: Book[];
   money: MoneyEntry[];
+  skills: Skill[]; // v2
+  plans: Plan[]; // v2
 }
 
-const KEY = "cozy-planner-v1";
+export const STORAGE_KEY = "cozy-planner-v1";
+export const BACKUP_KEY = "cozy-planner-v1-pre-migration-backup";
 
 export const uid = () =>
   Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
 
 export const emptyDay = (): DayEntry => ({
-  mood: null,
-  energy: null,
-  water: 0,
-  sleepMinutes: null,
-  goodThings: ["", "", ""],
-  journal: "",
-  doneHabits: [],
+  mood: null, energy: null, water: 0, sleepMinutes: null,
+  goodThings: ["", "", ""], journal: "", doneHabits: [],
 });
 
 export const defaultState = (): PlannerState => ({
-  version: 1,
-  settings: {
-    name: "Sugeesh",
-    themeMode: "auto",
-    fixedTheme: "meadow",
-    waterGoal: 8,
-    previewHour: null,
-  },
+  version: 2,
+  settings: { name: "Sugeesh", themeMode: "auto", fixedTheme: "meadow", waterGoal: 8 },
   habits: [
     { id: uid(), name: "Morning light", icon: "🌤️", xp: 10 },
     { id: uid(), name: "Move / walk", icon: "🚶", xp: 15 },
@@ -103,96 +94,230 @@ export const defaultState = (): PlannerState => ({
     { id: uid(), name: "Tidy one small thing", icon: "🧺", xp: 5 },
     { id: uid(), name: "No phone before bed", icon: "🌙", xp: 10 },
   ],
-  days: {},
-  goals: [],
-  books: [],
-  money: [],
+  days: {}, goals: [], books: [], money: [], skills: [], plans: [],
 });
 
-export function load(): PlannerState {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return defaultState();
-    const parsed = JSON.parse(raw) as PlannerState;
-    if (parsed.version !== 1) return defaultState();
-    // merge with defaults so older saves never crash on new fields
-    const d = defaultState();
-    return {
-      ...d,
-      ...parsed,
-      settings: { ...d.settings, ...parsed.settings },
+// ── validation + migration ───────────────────────────────────────────────────
+const isObj = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+const isStr = (v: unknown): v is string => typeof v === "string";
+const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const THEME_IDS: ThemeId[] = ["meadow", "coral", "koi", "night", "christmas"];
+
+export type ValidationResult =
+  | { ok: true; state: PlannerState; migratedFrom: 1 | 2 }
+  | { ok: false; errors: string[] };
+
+export function validateAndMigrate(input: unknown): ValidationResult {
+  const errors: string[] = [];
+  if (!isObj(input)) return { ok: false, errors: ["Not a planner data object."] };
+  const version = input.version;
+  if (version !== 1 && version !== 2)
+    return { ok: false, errors: [`Unsupported data version: ${String(version)}`] };
+
+  const s = isObj(input.settings) ? input.settings : {};
+  const settings: Settings = {
+    name: isStr(s.name) && s.name.trim() ? s.name : "Sugeesh",
+    themeMode: s.themeMode === "fixed" ? "fixed" : "auto",
+    fixedTheme: THEME_IDS.includes(s.fixedTheme as ThemeId) ? (s.fixedTheme as ThemeId) : "meadow",
+    waterGoal: isNum(s.waterGoal) && s.waterGoal > 0 ? Math.round(s.waterGoal) : 8,
+  };
+
+  const habits: Habit[] = [];
+  if (!Array.isArray(input.habits)) errors.push("habits is not a list.");
+  else for (const h of input.habits) {
+    if (isObj(h) && isStr(h.id) && isStr(h.name))
+      habits.push({ id: h.id, name: h.name, icon: isStr(h.icon) ? h.icon : "🌱", xp: isNum(h.xp) ? h.xp : 10 });
+    else errors.push("A habit entry is malformed.");
+  }
+
+  const days: Record<string, DayEntry> = {};
+  if (!isObj(input.days)) errors.push("days is not an object.");
+  else for (const [key, raw] of Object.entries(input.days)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || !isObj(raw)) {
+      errors.push(`Day "${key}" is malformed.`); continue;
+    }
+    const gt = Array.isArray(raw.goodThings) ? raw.goodThings : [];
+    const habitXp: Record<string, number> = {};
+    if (isObj(raw.habitXp))
+      for (const [id, xp] of Object.entries(raw.habitXp)) if (isNum(xp)) habitXp[id] = xp;
+    days[key] = {
+      mood: isNum(raw.mood) ? raw.mood : null,
+      energy: isNum(raw.energy) ? raw.energy : null,
+      water: isNum(raw.water) ? raw.water : 0,
+      sleepMinutes: isNum(raw.sleepMinutes) ? raw.sleepMinutes : null,
+      goodThings: [isStr(gt[0]) ? gt[0] : "", isStr(gt[1]) ? gt[1] : "", isStr(gt[2]) ? gt[2] : ""],
+      journal: isStr(raw.journal) ? raw.journal : "",
+      doneHabits: Array.isArray(raw.doneHabits) ? raw.doneHabits.filter(isStr) : [],
+      ...(Object.keys(habitXp).length ? { habitXp } : {}),
+      ...(isStr(raw.focus) ? { focus: raw.focus } : {}),
     };
-  } catch {
-    return defaultState();
   }
+
+  const goals: Goal[] = [];
+  if (input.goals !== undefined && !Array.isArray(input.goals)) errors.push("goals is not a list.");
+  else for (const g of (input.goals as unknown[]) ?? []) {
+    if (isObj(g) && isStr(g.id) && isStr(g.title)) {
+      goals.push({
+        id: g.id, title: g.title, target: isStr(g.target) ? g.target : "",
+        milestones: (Array.isArray(g.milestones) ? g.milestones : [])
+          .filter((m): m is Record<string, unknown> => isObj(m) && isStr(m.title))
+          .map((m) => ({ id: isStr(m.id) ? m.id : uid(), title: m.title as string, done: m.done === true })),
+        ...(g.archived === true ? { archived: true } : {}),
+      });
+    } else errors.push("A goal entry is malformed.");
+  }
+
+  const books: Book[] = [];
+  if (input.books !== undefined && !Array.isArray(input.books)) errors.push("books is not a list.");
+  else for (const b of (input.books as unknown[]) ?? []) {
+    if (isObj(b) && isStr(b.id) && isStr(b.title)) {
+      books.push({
+        id: b.id, title: b.title, author: isStr(b.author) ? b.author : "",
+        status: b.status === "reading" || b.status === "finished" ? b.status : "want",
+        ...(isNum(b.progress) ? { progress: Math.min(100, Math.max(0, b.progress)) } : {}),
+        ...(isNum(b.rating) ? { rating: b.rating } : {}),
+        ...(isStr(b.notes) ? { notes: b.notes } : {}),
+        ...(isStr(b.cover) ? { cover: b.cover } : {}),
+      });
+    } else errors.push("A book entry is malformed.");
+  }
+
+  const money: MoneyEntry[] = [];
+  if (input.money !== undefined && !Array.isArray(input.money)) errors.push("money is not a list.");
+  else for (const m of (input.money as unknown[]) ?? []) {
+    if (isObj(m) && isStr(m.id) && isStr(m.label) && isNum(m.amount)) {
+      money.push({
+        id: m.id, date: isStr(m.date) ? m.date : "", label: m.label, amount: m.amount,
+        type: m.type === "in" || m.type === "save" ? m.type : "out",
+        ...(isStr(m.category) ? { category: m.category } : {}),
+      });
+    } else errors.push("A money entry is malformed.");
+  }
+
+  const skills: Skill[] = [];
+  if (Array.isArray(input.skills)) for (const sk of input.skills) {
+    if (isObj(sk) && isStr(sk.id) && isStr(sk.name)) {
+      skills.push({
+        id: sk.id, name: sk.name,
+        ...(isStr(sk.icon) ? { icon: sk.icon } : {}),
+        ...(isNum(sk.targetMinutes) && sk.targetMinutes > 0 ? { targetMinutes: sk.targetMinutes } : {}),
+        sessions: (Array.isArray(sk.sessions) ? sk.sessions : [])
+          .filter((x): x is Record<string, unknown> => isObj(x))
+          .map((x) => ({
+            id: isStr(x.id) ? x.id : uid(), date: isStr(x.date) ? x.date : "",
+            minutes: isNum(x.minutes) ? x.minutes : 0, note: isStr(x.note) ? x.note : "",
+          })),
+      });
+    }
+  }
+
+  const plans: Plan[] = [];
+  if (Array.isArray(input.plans)) for (const p of input.plans) {
+    if (isObj(p) && isStr(p.id) && isStr(p.title))
+      plans.push({ id: p.id, title: p.title, date: isStr(p.date) ? p.date : "", note: isStr(p.note) ? p.note : "", done: p.done === true });
+  }
+
+  if (errors.length) return { ok: false, errors };
+  return {
+    ok: true, migratedFrom: version,
+    state: { version: 2, settings, habits, days, goals, books, money, skills, plans },
+  };
 }
 
-export function save(state: PlannerState) {
+// ── load / save ──────────────────────────────────────────────────────────────
+export type LoadResult =
+  | { status: "fresh"; state: PlannerState }
+  | { status: "loaded"; state: PlannerState }
+  | { status: "migrated"; state: PlannerState; from: 1 }
+  | { status: "corrupt"; state: PlannerState; raw: string; errors: string[] };
+
+export function load(): LoadResult {
+  let raw: string | null = null;
+  try { raw = localStorage.getItem(STORAGE_KEY); }
+  catch { return { status: "fresh", state: defaultState() }; }
+  if (!raw) return { status: "fresh", state: defaultState() };
+
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); }
+  catch {
+    return { status: "corrupt", state: defaultState(), raw, errors: ["Saved data is not valid JSON."] };
+  }
+  const result = validateAndMigrate(parsed);
+  if (!result.ok)
+    return { status: "corrupt", state: defaultState(), raw, errors: result.errors };
+  if (result.migratedFrom === 1) {
+    try {
+      if (!localStorage.getItem(BACKUP_KEY)) localStorage.setItem(BACKUP_KEY, raw);
+    } catch { /* best-effort; migration is additive */ }
+    return { status: "migrated", state: result.state, from: 1 };
+  }
+  return { status: "loaded", state: result.state };
+}
+
+export function save(state: PlannerState): boolean {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); return true; }
+  catch { return false; }
+}
+
+export function clearAllData() {
   try {
-    localStorage.setItem(KEY, JSON.stringify(state));
-  } catch {
-    // storage full / private mode — fail silently, UI keeps working in-memory
-  }
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(BACKUP_KEY);
+  } catch { /* ignore */ }
 }
 
-// ── dates ────────────────────────────────────────────────────────────────────
-// A planner day rolls over at 4am, not midnight, so a late-night journal
-// entry still belongs to "today".
+// ── dates (4am rollover) ─────────────────────────────────────────────────────
 export function plannerDate(now = new Date()): string {
-  const d = new Date(now.getTime() - 4 * 60 * 60 * 1000);
-  return toKey(d);
+  return toKey(new Date(now.getTime() - 4 * 60 * 60 * 1000));
 }
-
 export function toKey(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
-
 export function fromKey(key: string): Date {
   const [y, m, d] = key.split("-").map(Number);
   return new Date(y, m - 1, d);
 }
-
 export function addDays(key: string, n: number): string {
-  const d = fromKey(key);
-  d.setDate(d.getDate() + n);
-  return toKey(d);
+  const d = fromKey(key); d.setDate(d.getDate() + n); return toKey(d);
 }
 
 // ── XP & levels ──────────────────────────────────────────────────────────────
 export const LEVELS: { name: string; xp: number }[] = [
-  { name: "Seedling", xp: 0 },
-  { name: "Sprout", xp: 100 },
-  { name: "Meadow", xp: 300 },
-  { name: "Grove", xp: 700 },
-  { name: "Wildwood", xp: 1500 },
-  { name: "Elderwood", xp: 3000 },
+  { name: "Seedling", xp: 0 }, { name: "Sprout", xp: 100 },
+  { name: "Meadow", xp: 300 }, { name: "Grove", xp: 700 },
+  { name: "Wildwood", xp: 1500 }, { name: "Elderwood", xp: 3000 },
 ];
 
 export function totalXp(state: PlannerState): number {
   const xpById = new Map(state.habits.map((h) => [h.id, h.xp]));
   let total = 0;
-  for (const day of Object.values(state.days)) {
-    for (const id of day.doneHabits) total += xpById.get(id) ?? 10;
-  }
+  for (const day of Object.values(state.days))
+    for (const id of day.doneHabits)
+      total += day.habitXp?.[id] ?? xpById.get(id) ?? 10;
   return total;
 }
 
 export function levelFor(xp: number) {
   let current = LEVELS[0];
   let next: (typeof LEVELS)[number] | null = null;
-  for (let i = 0; i < LEVELS.length; i++) {
-    if (xp >= LEVELS[i].xp) {
-      current = LEVELS[i];
-      next = LEVELS[i + 1] ?? null;
-    }
+  for (let i = 0; i < LEVELS.length; i++)
+    if (xp >= LEVELS[i].xp) { current = LEVELS[i]; next = LEVELS[i + 1] ?? null; }
+  return { current, next, progress: next ? (xp - current.xp) / (next.xp - current.xp) : 1 };
+}
+
+export function doneCount(state: PlannerState, day: DayEntry): number {
+  const ids = new Set(state.habits.map((h) => h.id));
+  return day.doneHabits.filter((id) => ids.has(id)).length;
+}
+
+export function streakFor(state: PlannerState, todayKey: string): number {
+  let streak = 0;
+  let cursor = (state.days[todayKey]?.doneHabits.length ?? 0) > 0 ? todayKey : addDays(todayKey, -1);
+  while ((state.days[cursor]?.doneHabits.length ?? 0) > 0) {
+    streak++; cursor = addDays(cursor, -1);
   }
-  const progress = next
-    ? (xp - current.xp) / (next.xp - current.xp)
-    : 1;
-  return { current, next, progress };
+  return streak;
 }
 
 // ── themes ───────────────────────────────────────────────────────────────────

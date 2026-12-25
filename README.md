@@ -1,15 +1,17 @@
-# Cozy Planner 🌷
+# Verve 🌿
 
-*My planner changes with my day.*
+*Grow at your own pace.*
 
-A personal, local-first cozy life planner inspired by
-[@codewithimrannn's reel](https://www.instagram.com/reel/DhTZ5Gayl9F/).
-Habits, water, sleep, mood, books, goals, money and your week — in one
-cozy place, with 5 themes that follow your day.
+A peaceful botanical life planner that changes with your day — evolved from
+the original Cozy Planner. Habits, water, sleep, mood, books, goals, money,
+your week and your journal in one cozy place, with 5 themes that follow
+your day (Meadow, Coral reef, Koi pond, Night sky, Christmas village).
 
-**Local-first:** all data lives in your browser's `localStorage`.
+**Local-first:** all data lives in your browser's `localStorage`
+(key `cozy-planner-v1`, schema versioned with safe migrations).
 No account, no server, nothing is sent anywhere. Use
-**Vibe → Your data → Export backup** to move it between devices.
+**Settings → Your data → Export backup** to move it between devices.
+Old Cozy Planner backups import cleanly.
 
 ## Run it locally
 
@@ -19,24 +21,37 @@ npm run dev
 # open http://localhost:3000
 ```
 
-## Publish on Vercel (yourself, ~2 minutes)
+## Test
 
-1. Push this folder to a GitHub repo.
-2. Go to [vercel.com/new](https://vercel.com/new) and import the repo.
-3. Framework preset: **Next.js** (auto-detected). No environment
-   variables, no settings to change.
-4. Click **Deploy**. Done — every future `git push` redeploys.
+```bash
+npm test        # 22 tests: migration, persistence, dates, themes, XP
+npm run build   # production build
+```
 
-On your iPhone, open the Vercel URL in Safari → Share →
+## Publish on Vercel
+
+Import the repo at [vercel.com/new](https://vercel.com/new) — preset
+**Next.js**, no environment variables. On iPhone: Safari → Share →
 **Add to Home Screen** to install it like an app.
+
+> Note: localStorage is tied to the website address. A new domain starts
+> with an empty planner — export/import a backup to move your data.
 
 ## How it's built
 
-See [`HOW-I-BUILT-IT.md`](./HOW-I-BUILT-IT.md) for the full plan and a
-complete walkthrough of the build, and [`PLAN.md`](./PLAN.md) for the
-original plan.
+Stack: Next.js 16, React 19, TypeScript, Framer Motion, CSS-variable
+design tokens, localStorage, PWA manifest.
 
-- `src/lib/store.ts` — data model + the only file that touches storage
+- `src/lib/store.ts` — data model, validation, migrations, storage
+- `src/components/planner/` — app-wide state provider
+- `src/components/shell/` — Verve frame and navigation
+- `src/components/ui/` — design-system primitives
 - `src/components/Scene.tsx` — the 5 illustrated theme scenes (SVG)
-- `src/app/page.tsx` — Today / Week / Life / Vibe screens
-- `src/app/globals.css` — design system; themes are CSS variables
+- `src/features/` — Home, Today, Week, Growth, Life, Journal, Settings
+- `src/app/` — routes (`/`, `/today`, `/week`, `/growth`, `/life`,
+  `/journal`, `/settings`) and `globals.css` design tokens
+- `tests/` — migration + store tests with a v1 backup fixture
+- `docs/TESTING.md` — Phase 8 test report and manual checklist
+
+History: [`HOW-I-BUILT-IT.md`](./HOW-I-BUILT-IT.md) and
+[`PLAN.md`](./PLAN.md) document the original Cozy Planner build.

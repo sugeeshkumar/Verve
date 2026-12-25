@@ -1,1 +1,17 @@
-{"background_color":"#10131f","description":"My planner changes with my day.","display":"standalone","icons":[{"purpose":"any","sizes":"any","src":"/icon.svg","type":"image/svg+xml"}],"name":"Cozy Planner","short_name":"Cozy","start_url":"/","theme_color":"#10131f"}
+{
+  "name": "Verve \u2014 Grow at your own pace",
+  "short_name": "Verve",
+  "description": "A peaceful botanical life planner that changes with your day.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F5F1E8",
+  "theme_color": "#F5F1E8",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
