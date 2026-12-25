@@ -1,69 +1,204 @@
 "use client";
 
-// Life — money (existing feature, extracted Phase 1). Categories, monthly
-// overview and Plans arrive in Phase 5 on the v2 fields already in place.
+// Life — Phase 5: money with categories, monthly overview and history,
+// plus Plans (important dates, events, future plans) on the v2 plans field.
 
 import { useMemo, useState } from "react";
 import { usePlanner } from "@/components/planner/PlannerProvider";
 import {
-  Button, Card, EmptyState, PageHeading, Reveal, SectionHeading, inr,
+  Button, Card, EmptyState, PageHeading, ProgressBar, Reveal, SectionHeading,
+  fmtDate, inr,
 } from "@/components/ui/primitives";
-import { uid } from "@/lib/store";
+import { fromKey, uid } from "@/lib/store";
+
+const CATEGORIES = [
+  "🍚 Food", "🚌 Travel", "🏠 Home", "🛍️ Shopping", "🎬 Fun",
+  "💊 Health", "📚 Learning", "🎁 Gifts", "🧾 Bills", "🌱 Other",
+];
+
+function monthLabel(prefix: string) {
+  return fromKey(`${prefix}-01`).toLocaleDateString("en-IN", {
+    month: "long", year: "numeric",
+  });
+}
+function shiftMonth(prefix: string, by: number) {
+  const d = fromKey(`${prefix}-01`);
+  d.setMonth(d.getMonth() + by);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
 
 export default function LifeView() {
   const { state, patch, todayKey } = usePlanner();
+  const thisMonth = todayKey.slice(0, 7);
+  const [month, setMonth] = useState(thisMonth);
   const [label, setLabel] = useState("");
   const [amount, setAmount] = useState("");
   const [type, setType] = useState<"in" | "out" | "save">("out");
+  const [category, setCategory] = useState(CATEGORIES[0]);
+  const [date, setDate] = useState(todayKey);
+  const [filter, setFilter] = useState<"all" | "in" | "out" | "save">("all");
 
+  const [planTitle, setPlanTitle] = useState("");
+  const [planDate, setPlanDate] = useState("");
+  const [planNote, setPlanNote] = useState("");
+
+  const monthEntries = useMemo(
+    () => state.money.filter((m) => m.date.startsWith(month)),
+    [state.money, month]
+  );
   const totals = useMemo(() => {
+    const t = { in: 0, out: 0, save: 0 };
+    for (const m of monthEntries) t[m.type] += m.amount;
+    return t;
+  }, [monthEntries]);
+  const allTotals = useMemo(() => {
     const t = { in: 0, out: 0, save: 0 };
     for (const m of state.money) t[m.type] += m.amount;
     return t;
   }, [state.money]);
+  const savingsRate = totals.in > 0 ? Math.round((totals.save / totals.in) * 100) : null;
+  const left = totals.in - totals.out - totals.save;
 
-  const monthTotals = useMemo(() => {
-    const prefix = todayKey.slice(0, 7);
-    const t = { in: 0, out: 0, save: 0 };
-    for (const m of state.money)
-      if (m.date.startsWith(prefix)) t[m.type] += m.amount;
-    return t;
-  }, [state.money, todayKey]);
+  const byCategory = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const m of monthEntries)
+      if (m.type === "out") map.set(m.category || "🌱 Other", (map.get(m.category || "🌱 Other") ?? 0) + m.amount);
+    return [...map.entries()].sort((a, b) => b[1] - a[1]);
+  }, [monthEntries]);
+
+  const history = useMemo(() => {
+    const months = [...new Set(state.money.map((m) => m.date.slice(0, 7)))].sort().reverse();
+    return months.map((prefix) => {
+      const t = { in: 0, out: 0, save: 0 };
+      for (const m of state.money) if (m.date.startsWith(prefix)) t[m.type] += m.amount;
+      return { prefix, ...t };
+    });
+  }, [state.money]);
+
+  const visible = monthEntries
+    .filter((m) => filter === "all" || m.type === filter)
+    .sort((a, b) => b.date.localeCompare(a.date));
+
+  const upcoming = state.plans
+    .filter((p) => !p.done)
+    .sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"));
+  const donePlans = state.plans.filter((p) => p.done);
+  const daysUntil = (key: string) => {
+    if (!key) return null;
+    const ms = fromKey(key).getTime() - fromKey(todayKey).getTime();
+    return Math.round(ms / 86400000);
+  };
 
   return (
     <>
-      <PageHeading eyebrow="Life" title="Money, kept light" sub="A gentle nudge, not accounting." />
+      <PageHeading eyebrow="Life" title="Money & plans, kept light" sub="A gentle nudge, not accounting." />
+
+      <nav className="day-nav" aria-label="Choose month">
+        <Button variant="ghost" onClick={() => setMonth(shiftMonth(month, -1))}>← Previous month</Button>
+        <span className="day-nav-label">{monthLabel(month)}{month === thisMonth ? " · this month" : ""}</span>
+        <span className="row">
+          {month !== thisMonth && (
+            <Button variant="ghost" onClick={() => setMonth(thisMonth)}>This month</Button>
+          )}
+          <Button
+            variant="ghost"
+            disabled={month >= thisMonth}
+            onClick={() => setMonth(shiftMonth(month, 1))}
+          >
+            Next month →
+          </Button>
+        </span>
+      </nav>
 
       <div className="grid3">
         <Reveal><Card className="widget">
-          <div className="widget-label">In · this month</div>
-          <div className="widget-big">{inr(monthTotals.in)}</div>
-          <div className="widget-sub">all time {inr(totals.in)}</div>
+          <div className="widget-label">In · {monthLabel(month)}</div>
+          <div className="widget-big">{inr(totals.in)}</div>
+          <div className="widget-sub">all time {inr(allTotals.in)}</div>
         </Card></Reveal>
         <Reveal><Card className="widget">
-          <div className="widget-label">Out · this month</div>
-          <div className="widget-big">{inr(monthTotals.out)}</div>
-          <div className="widget-sub">all time {inr(totals.out)}</div>
+          <div className="widget-label">Out · {monthLabel(month)}</div>
+          <div className="widget-big">{inr(totals.out)}</div>
+          <div className="widget-sub">all time {inr(allTotals.out)}</div>
         </Card></Reveal>
         <Reveal><Card className="widget">
-          <div className="widget-label">Saved · this month</div>
-          <div className="widget-big">{inr(monthTotals.save)}</div>
-          <div className="widget-sub">all time {inr(totals.save)}</div>
+          <div className="widget-label">Saved · {monthLabel(month)}</div>
+          <div className="widget-big">{inr(totals.save)}</div>
+          <div className="widget-sub">
+            {savingsRate !== null ? `${savingsRate}% of income saved · ` : ""}
+            {left >= 0 ? `${inr(left)} still unspent` : `${inr(-left)} over income`}
+          </div>
         </Card></Reveal>
+      </div>
+
+      <div className="grid2">
+        <Reveal>
+          <Card>
+            <SectionHeading title="Where it went" hint={`Spending by category, ${monthLabel(month)}.`} />
+            {byCategory.length === 0 && <EmptyState>No spending logged this month.</EmptyState>}
+            {byCategory.map(([cat, amt]) => (
+              <div key={cat} className="consistency-row">
+                <span className="consistency-name">{cat}</span>
+                <span className="consistency-bar">
+                  <ProgressBar
+                    value={totals.out ? amt / totals.out : 0}
+                    label={`${cat}: ${inr(amt)}`}
+                  />
+                </span>
+                <span className="consistency-count" style={{ minWidth: 74 }}>{inr(amt)}</span>
+              </div>
+            ))}
+          </Card>
+        </Reveal>
+
+        <Reveal>
+          <Card>
+            <SectionHeading title="Monthly history" hint="Tap a month to look closer." />
+            {history.length === 0 && <EmptyState>Your months will gather here.</EmptyState>}
+            {history.map((h) => (
+              <button
+                key={h.prefix}
+                className={`month-row${h.prefix === month ? " sel" : ""}`}
+                onClick={() => setMonth(h.prefix)}
+                aria-pressed={h.prefix === month}
+              >
+                <span className="month-name">{monthLabel(h.prefix)}</span>
+                <span className="month-nums">
+                  <span className="pos">+{inr(h.in)}</span>
+                  <span className="neg">−{inr(h.out)}</span>
+                  <span className="sav">🪴 {inr(h.save)}</span>
+                </span>
+              </button>
+            ))}
+          </Card>
+        </Reveal>
       </div>
 
       <Reveal>
         <Card>
-          <SectionHeading title="Recent entries" hint="Your latest money movements." />
-          {state.money.length === 0 && (
-            <EmptyState>No entries yet — keep it light, this is a nudge, not accounting.</EmptyState>
+          <SectionHeading title="Entries" hint={`${monthLabel(month)} — newest first.`} />
+          <div className="filterrow" role="group" aria-label="Filter entries">
+            {(["all", "in", "out", "save"] as const).map((f) => (
+              <button
+                key={f}
+                className={filter === f ? "chip sel" : "chip"}
+                aria-pressed={filter === f}
+                onClick={() => setFilter(f)}
+              >
+                {f === "all" ? "All" : f === "in" ? "In" : f === "out" ? "Out" : "Saved"}
+              </button>
+            ))}
+          </div>
+          {visible.length === 0 && (
+            <EmptyState>No entries here yet — keep it light, this is a nudge, not accounting.</EmptyState>
           )}
-          {state.money.slice(-10).reverse().map((m) => (
+          {visible.map((m) => (
             <div key={m.id} className="item">
               <div className="grow">
                 <div className="title">{m.label}</div>
                 <div className="meta">
-                  {m.date} · {m.type}{m.category ? ` · ${m.category}` : ""}
+                  {fmtDate(m.date)} · {m.type === "save" ? "saved" : m.type}
+                  {m.category ? ` · ${m.category}` : ""}
                 </div>
               </div>
               <strong>{m.type === "out" ? "−" : "+"}{inr(m.amount)}</strong>
@@ -78,14 +213,14 @@ export default function LifeView() {
               </button>
             </div>
           ))}
-          <div className="addrow">
+          <div className="addrow" style={{ flexWrap: "wrap" }}>
             <input
               type="text" value={label} placeholder="What was it?"
               aria-label="Money entry label"
               onChange={(e) => setLabel(e.target.value)}
             />
             <input
-              type="number" value={amount} placeholder="₹"
+              type="number" value={amount} placeholder="₹" min={0}
               aria-label="Amount in rupees" style={{ maxWidth: 120 }}
               onChange={(e) => setAmount(e.target.value)}
             />
@@ -97,23 +232,160 @@ export default function LifeView() {
               <option value="in">In</option>
               <option value="save">Save</option>
             </select>
+            <select
+              value={category} aria-label="Category" style={{ maxWidth: 170 }}
+              onChange={(e) => setCategory(e.target.value)}
+            >
+              {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <input
+              type="date" value={date} max={todayKey}
+              aria-label="Entry date" style={{ maxWidth: 175 }}
+              onChange={(e) => setDate(e.target.value || todayKey)}
+            />
             <Button
               onClick={() => {
-                const amt = Number(amount);
+                const amt = Math.abs(Number(amount));
                 if (!label.trim() || !amt) return;
                 patch((s) => {
                   s.money.push({
-                    id: uid(), date: todayKey, label: label.trim(),
-                    amount: amt, type,
+                    id: uid(), date, label: label.trim(), amount: amt, type,
+                    ...(type === "out" ? { category } : {}),
                   });
                   return s;
                 });
                 setLabel(""); setAmount("");
+                setMonth(date.slice(0, 7));
               }}
             >
               Add
             </Button>
           </div>
+        </Card>
+      </Reveal>
+
+      {/* ── plans ─────────────────────────────────────────────────────── */}
+      <Reveal>
+        <Card>
+          <SectionHeading
+            title="Plans & important dates 🗓️"
+            hint="Things you're looking forward to, and dates worth remembering."
+          />
+          {upcoming.length === 0 && (
+            <EmptyState>Nothing planned yet — a trip, a birthday, a small hope?</EmptyState>
+          )}
+          {upcoming.map((p) => {
+            const n = daysUntil(p.date);
+            return (
+              <div key={p.id} className="item">
+                <button
+                  className="milestone"
+                  aria-pressed={false}
+                  aria-label={`Mark plan done: ${p.title}`}
+                  onClick={() =>
+                    patch((s) => {
+                      s.plans.find((x) => x.id === p.id)!.done = true;
+                      return s;
+                    })
+                  }
+                >
+                  <span className="box" aria-hidden="true" />
+                </button>
+                <div className="grow">
+                  <div className="title">{p.title}</div>
+                  <div className="meta">
+                    {p.date ? fmtDate(p.date) : "someday"}
+                    {n !== null && (
+                      n === 0 ? " · today 🎉"
+                      : n === 1 ? " · tomorrow"
+                      : n > 1 ? ` · in ${n} days`
+                      : ` · ${-n} day${n === -1 ? "" : "s"} ago`
+                    )}
+                    {p.note ? ` · ${p.note}` : ""}
+                  </div>
+                </div>
+                <button
+                  className="iconbtn"
+                  aria-label={`Delete plan ${p.title}`}
+                  onClick={() =>
+                    patch((s) => { s.plans = s.plans.filter((x) => x.id !== p.id); return s; })
+                  }
+                >
+                  ✕
+                </button>
+              </div>
+            );
+          })}
+          <div className="addrow" style={{ flexWrap: "wrap" }}>
+            <input
+              type="text" value={planTitle}
+              placeholder="Plan, e.g. Amma's birthday, trip to the hills…"
+              aria-label="Plan title"
+              onChange={(e) => setPlanTitle(e.target.value)}
+            />
+            <input
+              type="date" value={planDate}
+              aria-label="Plan date (optional)" style={{ maxWidth: 175 }}
+              onChange={(e) => setPlanDate(e.target.value)}
+            />
+            <input
+              type="text" value={planNote}
+              placeholder="Note (optional)"
+              aria-label="Plan note" style={{ maxWidth: 220 }}
+              onChange={(e) => setPlanNote(e.target.value)}
+            />
+            <Button
+              onClick={() => {
+                if (!planTitle.trim()) return;
+                patch((s) => {
+                  s.plans.push({
+                    id: uid(), title: planTitle.trim(), date: planDate,
+                    note: planNote.trim(), done: false,
+                  });
+                  return s;
+                });
+                setPlanTitle(""); setPlanDate(""); setPlanNote("");
+              }}
+            >
+              Add plan
+            </Button>
+          </div>
+
+          {donePlans.length > 0 && (
+            <details className="archived">
+              <summary>Done & dusted ({donePlans.length})</summary>
+              {donePlans.map((p) => (
+                <div key={p.id} className="item">
+                  <div className="grow">
+                    <div className="title" style={{ opacity: 0.7, textDecoration: "line-through" }}>
+                      {p.title}
+                    </div>
+                    {p.date && <div className="meta">{fmtDate(p.date)}</div>}
+                  </div>
+                  <Button
+                    variant="ghost"
+                    onClick={() =>
+                      patch((s) => {
+                        s.plans.find((x) => x.id === p.id)!.done = false;
+                        return s;
+                      })
+                    }
+                  >
+                    Reopen
+                  </Button>
+                  <button
+                    className="iconbtn"
+                    aria-label={`Delete plan ${p.title}`}
+                    onClick={() =>
+                      patch((s) => { s.plans = s.plans.filter((x) => x.id !== p.id); return s; })
+                    }
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+            </details>
+          )}
         </Card>
       </Reveal>
     </>

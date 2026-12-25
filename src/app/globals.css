@@ -577,3 +577,28 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .achievement-icon { font-size: 28px; line-height: 1; }
 .achievement-label { font-family: var(--serif); font-weight: 600; font-size: 14.5px; margin-top: 8px; }
 .achievement-state { color: var(--muted); font-size: 12px; margin-top: 3px; }
+
+/* ── Life + Journal (Phase 5) ───────────────────────────────────────────── */
+.month-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; text-align: left; cursor: pointer; font: inherit; color: var(--ink);
+  background: none; border: none; border-bottom: 1px solid var(--line);
+  padding: 11px 6px; border-radius: 8px;
+}
+.month-row:hover { background: var(--chip); }
+.month-row.sel { background: var(--accent-soft); }
+.month-name { font-family: var(--serif); font-weight: 600; font-size: 16px; }
+.month-nums { display: flex; gap: 14px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.month-nums .pos { color: var(--accent); font-weight: 650; }
+.month-nums .neg { color: var(--warm); font-weight: 650; }
+.month-nums .sav { color: var(--muted); }
+
+.journal-prompt {
+  font-family: var(--serif); font-style: italic; font-size: 20px; line-height: 1.45;
+  margin: 2px 0 6px;
+}
+.journal-month {
+  font-family: var(--serif); font-size: 17px; font-weight: 650;
+  margin: 26px 0 4px; color: var(--muted);
+}
+.revisit { border-color: var(--warm); }
