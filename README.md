@@ -24,7 +24,7 @@ npm run dev
 ## Test
 
 ```bash
-npm test        # data migration tests (v1 fixture → v2)
+npm test        # 22 tests: migration, persistence, dates, themes, XP
 npm run build   # production build
 ```
 
@@ -50,7 +50,8 @@ design tokens, localStorage, PWA manifest.
 - `src/features/` — Home, Today, Week, Growth, Life, Journal, Settings
 - `src/app/` — routes (`/`, `/today`, `/week`, `/growth`, `/life`,
   `/journal`, `/settings`) and `globals.css` design tokens
-- `tests/` — migration tests with a v1 backup fixture
+- `tests/` — migration + store tests with a v1 backup fixture
+- `docs/TESTING.md` — Phase 8 test report and manual checklist
 
 History: [`HOW-I-BUILT-IT.md`](./HOW-I-BUILT-IT.md) and
 [`PLAN.md`](./PLAN.md) document the original Cozy Planner build.

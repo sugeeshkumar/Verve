@@ -21,8 +21,8 @@
 /* Meadow — ivory paper, sage, forest ink (the Verve home palette) */
 [data-theme="meadow"] {
   --bg: #F5F1E8; --surface: #FDFBF5; --surface-2: #E6E9DA;
-  --ink: #33402E; --muted: #71806A; --accent: #64785D; --accent-ink: #FDFBF5;
-  --accent-soft: #E6E9DA; --warm: #C58F70; --line: #DDD8C6;
+  --ink: #33402E; --muted: #5F7059; --accent: #576B50; --accent-ink: #FDFBF5;
+  --accent-soft: #E6E9DA; --warm: #96592F; --line: #DDD8C6;
   --hero-ink: #2E4029; --chip: #FFFFFF;
 }
 /* Coral reef — deep water, warm sand light */
@@ -35,8 +35,8 @@
 /* Koi pond — warm ivory deepened, terracotta accent */
 [data-theme="koi"] {
   --bg: #F6EEDD; --surface: #FDF8EC; --surface-2: #EFE0C6;
-  --ink: #453322; --muted: #93765A; --accent: #B96F45; --accent-ink: #FDF8EC;
-  --accent-soft: #F3DFC8; --warm: #64785D; --line: #E4D3B4;
+  --ink: #453322; --muted: #7E6247; --accent: #9E5A35; --accent-ink: #FDF8EC;
+  --accent-soft: #F3DFC8; --warm: #576B50; --line: #E4D3B4;
   --hero-ink: #4A3420; --chip: #FFFFFF;
 }
 /* Night sky — forest-ink darkness, soft gold */
