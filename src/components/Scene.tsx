@@ -4,17 +4,19 @@
 // One wide banner scene sits behind the greeting; CSS variables in
 // globals.css (keyed by [data-theme]) recolour the rest of the UI.
 
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import type { ThemeId } from "@/lib/store";
 
-const fade = {
-  initial: { opacity: 0, scale: 1.04 },
-  animate: { opacity: 1, scale: 1 },
-  exit: { opacity: 0 },
-  transition: { duration: 0.9, ease: "easeOut" as const },
-};
-
 export default function Scene({ theme }: { theme: ThemeId }) {
+  const reduce = useReducedMotion();
+  const fade = reduce
+    ? { initial: false as const, animate: { opacity: 1 }, exit: { opacity: 0 } }
+    : {
+        initial: { opacity: 0, scale: 1.04 },
+        animate: { opacity: 1, scale: 1 },
+        exit: { opacity: 0 },
+        transition: { duration: 0.9, ease: "easeOut" as const },
+      };
   return (
     <motion.svg
       key={theme}
