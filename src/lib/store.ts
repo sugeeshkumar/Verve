@@ -51,6 +51,7 @@ export interface Skill {
   icon?: string; targetMinutes?: number; // v2, Phase 4
 }
 export interface Plan { id: string; title: string; date: string; note: string; done: boolean; }
+export interface QuickTask { id: string; title: string; done: boolean; }
 
 export interface Settings {
   name: string;
@@ -70,6 +71,7 @@ export interface PlannerState {
   money: MoneyEntry[];
   skills: Skill[]; // v2
   plans: Plan[]; // v2
+  quickTasks: QuickTask[]; // v2, additive — older data loads with []
 }
 
 export const STORAGE_KEY = "cozy-planner-v1";
@@ -94,7 +96,7 @@ export const defaultState = (): PlannerState => ({
     { id: uid(), name: "Tidy one small thing", icon: "🧺", xp: 5 },
     { id: uid(), name: "No phone before bed", icon: "🌙", xp: 10 },
   ],
-  days: {}, goals: [], books: [], money: [], skills: [], plans: [],
+  days: {}, goals: [], books: [], money: [], skills: [], plans: [], quickTasks: [],
 });
 
 // ── validation + migration ───────────────────────────────────────────────────
@@ -218,10 +220,16 @@ export function validateAndMigrate(input: unknown): ValidationResult {
       plans.push({ id: p.id, title: p.title, date: isStr(p.date) ? p.date : "", note: isStr(p.note) ? p.note : "", done: p.done === true });
   }
 
+  const quickTasks: QuickTask[] = [];
+  if (Array.isArray(input.quickTasks)) for (const t of input.quickTasks) {
+    if (isObj(t) && isStr(t.id) && isStr(t.title) && t.title.trim())
+      quickTasks.push({ id: t.id, title: t.title, done: t.done === true });
+  }
+
   if (errors.length) return { ok: false, errors };
   return {
     ok: true, migratedFrom: version,
-    state: { version: 2, settings, habits, days, goals, books, money, skills, plans },
+    state: { version: 2, settings, habits, days, goals, books, money, skills, plans, quickTasks },
   };
 }
 

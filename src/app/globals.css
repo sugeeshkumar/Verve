@@ -590,7 +590,8 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .achievement-label { font-family: var(--serif); font-weight: 600; font-size: 14.5px; margin-top: 8px; }
 .achievement-state { color: var(--muted); font-size: 12px; margin-top: 3px; }
 
-/* ── today's important dates (Home dashboard) ───────────────────────────── */
+/* ── quick to-do + today's important dates (Home dashboard) ─────────────── */
+.quick-todo .row { padding: 5px 0; }
 .today-plan { border-color: var(--accent); background: var(--accent-soft); }
 .today-plan .item { border-bottom-color: var(--line); }
 .today-plan .item:last-child { border-bottom: none; }

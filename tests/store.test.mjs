@@ -215,3 +215,24 @@ test("dashboard plans show only on their day (sample data)", () => {
   assert.deepEqual(plansForDay(state, "2026-12-26").map((p) => p.id), ["tomorrow"]);
   assert.deepEqual(plansForDay(state, "2026-12-27"), []);
 });
+
+test("quick tasks: old data without the field loads empty, new tasks round-trip", () => {
+  const old = defaultState();
+  delete old.quickTasks; // data saved before quick to-do existed
+  const migrated = validateAndMigrate(old);
+  assert.equal(migrated.ok, true);
+  assert.deepEqual(migrated.state.quickTasks, []);
+
+  const state = defaultState();
+  state.quickTasks.push(
+    { id: "q1", title: "Call the plumber", done: false },
+    { id: "q2", title: "Buy batteries", done: true },
+  );
+  const r = validateAndMigrate(JSON.parse(JSON.stringify(state)));
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.state.quickTasks, state.quickTasks);
+
+  const junk = validateAndMigrate({ ...state, quickTasks: [{ id: "x" }, null, { id: "q3", title: "Real", done: "yes" }] });
+  assert.equal(junk.ok, true);
+  assert.deepEqual(junk.state.quickTasks, [{ id: "q3", title: "Real", done: false }]);
+});
