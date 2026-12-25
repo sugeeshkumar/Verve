@@ -1038,3 +1038,109 @@ a.coming-up-item:hover { text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) {
   .home-drift { display: none; }
 }
+
+/* ── Ambient background: The Breathing Canopy (all pages) ───────────────
+   Fixed living backdrop mounted once in AppShell. Transform/opacity
+   only; pointer-events none; sits behind content (shell::before grain
+   is z 0, content z 1-2, tap effects above content but inert). */
+.ambient { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.ambient-layer { position: absolute; pointer-events: none; will-change: transform; }
+.ambient-light {
+  inset: -22%;
+  background:
+    radial-gradient(ellipse 55% 40% at 78% 8%, rgba(255, 214, 140, .55), transparent 65%),
+    radial-gradient(ellipse 45% 35% at 12% 92%, rgba(255, 255, 255, .35), transparent 65%);
+  transition: opacity 1.6s ease;
+}
+.ambient[data-lighting="sunrise"] .ambient-light {
+  background: radial-gradient(ellipse 60% 42% at 82% 16%, rgba(255, 183, 120, .65), transparent 65%),
+    linear-gradient(180deg, rgba(255, 205, 170, .22), transparent 60%);
+}
+.ambient[data-lighting="sunset"] .ambient-light {
+  background: radial-gradient(ellipse 60% 45% at 14% 20%, rgba(255, 150, 90, .6), transparent 65%),
+    linear-gradient(180deg, rgba(190, 120, 160, .18), transparent 65%);
+}
+.ambient[data-lighting="night"] .ambient-light {
+  opacity: .45;
+  background: radial-gradient(ellipse 50% 38% at 80% 10%, rgba(210, 225, 255, .45), transparent 65%);
+}
+.ambient-canopy {
+  inset: -34% -12% auto; height: 68%; opacity: .13; filter: blur(2px);
+  background:
+    radial-gradient(ellipse 18% 30% at 15% 20%, var(--accent) 60%, transparent 61%),
+    radial-gradient(ellipse 22% 34% at 45% 8%, var(--accent) 60%, transparent 61%),
+    radial-gradient(ellipse 16% 28% at 78% 16%, var(--accent) 60%, transparent 61%),
+    radial-gradient(ellipse 20% 30% at 96% 30%, var(--accent) 60%, transparent 61%);
+}
+.ambient[data-theme="coral"] .ambient-canopy,
+.ambient[data-theme="koi"] .ambient-canopy { opacity: .08; }
+.ambient[data-theme="night"] .ambient-canopy,
+.ambient[data-theme="christmas"] .ambient-canopy { opacity: .2; }
+.ambient-fog {
+  left: -30%; right: -30%; bottom: -16%; height: 44%;
+  background:
+    radial-gradient(ellipse 60% 90% at 30% 100%, rgba(255, 255, 255, .4), transparent 70%),
+    radial-gradient(ellipse 55% 85% at 75% 100%, rgba(255, 255, 255, .3), transparent 70%);
+}
+.ambient[data-theme="coral"] .ambient-fog,
+.ambient[data-theme="night"] .ambient-fog,
+.ambient[data-theme="christmas"] .ambient-fog { opacity: .35; }
+.ambient-mote {
+  position: absolute; border-radius: 50%; pointer-events: none;
+  background: rgba(255, 226, 150, .9);
+  box-shadow: 0 0 10px 3px rgba(255, 214, 140, .5);
+  animation: ambient-float linear infinite;
+}
+.ambient[data-theme="coral"] .ambient-mote,
+.ambient[data-theme="koi"] .ambient-mote {
+  background: rgba(255, 255, 255, .75);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .9);
+}
+.ambient[data-theme="christmas"] .ambient-mote {
+  background: #fff; box-shadow: 0 0 6px 2px rgba(255, 255, 255, .8);
+}
+@keyframes ambient-float {
+  0% { transform: translate3d(0, 14px, 0); opacity: 0; }
+  18% { opacity: .85; } 82% { opacity: .65; }
+  100% { transform: translate3d(20px, -52px, 0); opacity: 0; }
+}
+@media (max-width: 560px) {
+  .ambient-mote:nth-child(n+11) { display: none; }
+}
+/* tap effects live above content but never intercept */
+.ambient-fx { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 40; }
+.ambient-ripple {
+  position: fixed; width: 16px; height: 16px; margin: -8px;
+  border: 2px solid var(--accent, #6f9a6a); border-radius: 50%;
+  opacity: .8; animation: ambient-tap-ripple 1.2s ease-out forwards;
+}
+@keyframes ambient-tap-ripple { to { transform: scale(10); opacity: 0; } }
+.ambient-petal {
+  position: fixed; width: 13px; height: 9px;
+  border-radius: 80% 0 80% 0;
+  background: rgba(244, 183, 196, .95);
+  box-shadow: 0 2px 6px rgba(120, 70, 80, .25);
+  animation: ambient-petal-fall 2.8s ease-in forwards;
+}
+.ambient-fx[data-theme="coral"] .ambient-petal,
+.ambient-fx[data-theme="koi"] .ambient-petal {
+  border-radius: 50%; width: 10px; height: 10px;
+  background: rgba(255, 255, 255, .8);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .95);
+}
+.ambient-fx[data-theme="night"] .ambient-petal {
+  border-radius: 50%; width: 8px; height: 8px;
+  background: rgba(255, 230, 150, .95);
+  box-shadow: 0 0 12px 4px rgba(255, 214, 140, .65);
+}
+.ambient-fx[data-theme="christmas"] .ambient-petal {
+  border-radius: 50%; width: 9px; height: 9px; background: #fff;
+  box-shadow: 0 0 8px 2px rgba(255, 255, 255, .85);
+}
+@keyframes ambient-petal-fall {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+  100% { transform: translate(var(--dx, 0px), 170px) rotate(330deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ambient-mote, .ambient-ripple, .ambient-petal { animation: none !important; }
+}
