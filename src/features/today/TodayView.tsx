@@ -3,7 +3,7 @@
 // Today — the detailed daily planner. Extracted from the v1 monolith in
 // Phase 1 with behaviour preserved; XP now snapshots at completion time.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Scene from "@/components/Scene";
@@ -13,15 +13,22 @@ import {
   Reveal, SectionHeading, fmtDate,
 } from "@/components/ui/primitives";
 import {
-  doneCount, emptyDay, greetingForHour, levelFor, streakFor, totalXp,
+  addDays, doneCount, emptyDay, greetingForHour, levelFor, streakFor,
+  totalXp, uid,
 } from "@/lib/store";
 
 const FLOWERS = ["🌷", "🌼", "🌸", "🌻", "🪻", "🌺", "🌹", "🪷", "🌾", "🍀"];
 
 export default function TodayView() {
   const {
-    state, patchDay, selectedDate, setSelectedDate, todayKey, hour, theme,
+    state, patch, patchDay, selectedDate, setSelectedDate, todayKey, hour, theme,
   } = usePlanner();
+  const [xpPop, setXpPop] = useState<{ id: string; xp: number; key: number } | null>(null);
+  const [levelUp, setLevelUp] = useState<string | null>(null);
+  const [newHabit, setNewHabit] = useState("");
+  const [breathCycles, setBreathCycles] = useState(0);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const prevLevelRef = useRef<string | null>(null);
   const reduce = useReducedMotion();
   const [breathing, setBreathing] = useState(false);
   const [breathPhase, setBreathPhase] = useState("breathe in");
@@ -31,7 +38,11 @@ export default function TodayView() {
     const phases = ["breathe in", "hold", "breathe out", "rest"];
     let i = 0;
     setBreathPhase(phases[0]);
-    const t = setInterval(() => { i = (i + 1) % 4; setBreathPhase(phases[i]); }, 4000);
+    const t = setInterval(() => {
+      i = (i + 1) % 4;
+      setBreathPhase(phases[i]);
+      if (i === 0) setBreathCycles((c) => c + 1);
+    }, 4000);
     return () => clearInterval(t);
   }, [breathing]);
 
@@ -42,8 +53,31 @@ export default function TodayView() {
   const xp = totalXp(state);
   const level = levelFor(xp);
   const streak = streakFor(state, todayKey);
+  const dayXp = day.doneHabits.reduce(
+    (sum, id) => sum + (day.habitXp?.[id] ?? state.habits.find((h) => h.id === id)?.xp ?? 10), 0
+  );
+  const completion = state.habits.length ? Math.round((done / state.habits.length) * 100) : 0;
+  // Which part of the ritual is "now" (only meaningful on the real today)
+  const phase = !isToday ? null
+    : hour >= 5 && hour < 12 ? "morning"
+    : hour >= 12 && hour < 17 ? "afternoon"
+    : hour >= 17 && hour < 22 ? "evening" : "night";
 
-  const toggleHabit = (id: string, habitXp: number) =>
+  useEffect(() => {
+    if (prevLevelRef.current && prevLevelRef.current !== level.current.name) {
+      setLevelUp(level.current.name);
+      const t = setTimeout(() => setLevelUp(null), 6000);
+      prevLevelRef.current = level.current.name;
+      return () => clearTimeout(t);
+    }
+    prevLevelRef.current = level.current.name;
+  }, [level.current.name]);
+
+  const toggleHabit = (id: string, habitXp: number) => {
+    if (!day.doneHabits.includes(id)) {
+      setXpPop({ id, xp: habitXp, key: Date.now() });
+      setTimeout(() => setXpPop(null), 1400);
+    }
     patchDay(selectedDate, (d) => {
       if (d.doneHabits.includes(id)) {
         d.doneHabits = d.doneHabits.filter((x) => x !== id);
@@ -53,6 +87,7 @@ export default function TodayView() {
         d.habitXp = { ...(d.habitXp ?? {}), [id]: habitXp };
       }
     });
+  };
 
   return (
     <>
@@ -85,20 +120,49 @@ export default function TodayView() {
         </div>
       </header>
 
-      {!isToday && (
-        <div className="banner">
-          <span>You're looking at {fmtDate(selectedDate)}</span>
-          <Button variant="ghost" onClick={() => setSelectedDate(todayKey)}>
-            Back to today
+      <nav className="day-nav" aria-label="Choose day">
+        <Button variant="ghost" onClick={() => setSelectedDate(addDays(selectedDate, -1))}>
+          ← Previous day
+        </Button>
+        <span className="day-nav-label">
+          {isToday ? "Today" : fmtDate(selectedDate)}
+        </span>
+        <span className="row">
+          {!isToday && (
+            <Button variant="ghost" onClick={() => setSelectedDate(todayKey)}>Today</Button>
+          )}
+          <Button
+            variant="ghost"
+            disabled={selectedDate >= todayKey}
+            onClick={() => setSelectedDate(addDays(selectedDate, 1))}
+          >
+            Next day →
           </Button>
-        </div>
-      )}
+        </span>
+      </nav>
+
+      <AnimatePresence>
+        {levelUp && (
+          <motion.div
+            className="banner level-up"
+            role="status"
+            initial={reduce ? false : { opacity: 0, y: -8, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0 }}
+          >
+            <span>🌳 Level up — you've reached <strong>{levelUp}</strong>. Grow at your own pace.</span>
+            <button className="iconbtn" aria-label="Dismiss" onClick={() => setLevelUp(null)}>✕</button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
 
       <Reveal>
         <Card>
           <SectionHeading
             title="Daily focus"
             hint="One gentle intention for today."
+            action={phase === "morning" ? <span className="now-tag">☀️ this morning</span> : undefined}
           />
           <input
             type="text"
@@ -116,7 +180,7 @@ export default function TodayView() {
             title="Watering my garden"
             hint="Every habit you finish grows a flower and earns XP."
           />
-          <div className="garden" aria-hidden="true">
+          <div className={allDone ? "garden garden-full" : "garden"} aria-hidden="true">
             {state.habits.map((h, i) => {
               const isDone = day.doneHabits.includes(h.id);
               return (
@@ -150,15 +214,57 @@ export default function TodayView() {
                 <span className="icon" aria-hidden="true">{h.icon}</span>
                 <span className="name">{h.name}</span>
                 <span className="xp">+{h.xp} XP</span>
+                <AnimatePresence>
+                  {xpPop?.id === h.id && (
+                    <motion.span
+                      key={xpPop.key}
+                      className="xp-pop"
+                      initial={reduce ? false : { opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: -14 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.9, ease: "easeOut" }}
+                      aria-hidden="true"
+                    >
+                      +{xpPop.xp} XP 🌷
+                    </motion.span>
+                  )}
+                </AnimatePresence>
                 <span className="tick" aria-hidden="true">{isDone ? "✓" : ""}</span>
               </button>
             );
           })}
           {state.habits.length === 0 && (
-            <EmptyState>
-              No habits yet — add some in <Link href="/settings">Settings</Link> 🌿
-            </EmptyState>
+            <EmptyState>No habits yet — plant your first one below 🌿</EmptyState>
           )}
+          <div className="addrow">
+            <input
+              type="text"
+              value={newHabit}
+              placeholder="Add a habit for every day…"
+              aria-label="Add a habit"
+              onChange={(e) => setNewHabit(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") document.getElementById("today-add-habit")?.click();
+              }}
+            />
+            <Button
+              id="today-add-habit"
+              variant="ghost"
+              onClick={() => {
+                if (!newHabit.trim()) return;
+                patch((st) => {
+                  st.habits.push({ id: uid(), name: newHabit.trim(), icon: "🌱", xp: 10 });
+                  return st;
+                });
+                setNewHabit("");
+              }}
+            >
+              Add habit
+            </Button>
+          </div>
+          <p className="hint" style={{ marginTop: 10, marginBottom: 0 }}>
+            Rename or remove habits in <Link href="/settings">Settings</Link>.
+          </p>
         </Card>
       </Reveal>
 
@@ -191,7 +297,11 @@ export default function TodayView() {
 
         <Reveal>
           <Card>
-            <SectionHeading title="Check in" hint="How's the mood, how's the energy?" />
+            <SectionHeading
+              title="Check in"
+              hint="How's the mood, how's the energy?"
+              action={phase === "afternoon" ? <span className="now-tag">🪸 this afternoon</span> : undefined}
+            />
             <div className="faces" role="group" aria-label="Mood">
               {MOODS.map((m, i) => (
                 <button
@@ -254,6 +364,8 @@ export default function TodayView() {
           <SectionHeading
             title="How are you, really? 🌙"
             hint="Three good things, then whatever's on your mind."
+            action={phase === "evening" || phase === "night"
+              ? <span className="now-tag">🌙 this evening</span> : undefined}
           />
           {day.goodThings.map((g, i) => (
             <div className="good" key={i}>
@@ -274,11 +386,16 @@ export default function TodayView() {
             id="journal-today"
             value={day.journal}
             placeholder="Today felt…"
-            onChange={(e) =>
-              patchDay(selectedDate, (d) => { d.journal = e.target.value; })
-            }
+            onChange={(e) => {
+              patchDay(selectedDate, (d) => { d.journal = e.target.value; });
+              setSavedAt(new Date().toLocaleTimeString("en-IN", {
+                hour: "numeric", minute: "2-digit",
+              }));
+            }}
           />
-          <div className="saved">Saves as you type ✓</div>
+          <div className="saved">
+            {savedAt ? `Saved ${savedAt} ✓` : "Saves as you type ✓"}
+          </div>
         </Card>
       </Reveal>
 
@@ -303,11 +420,43 @@ export default function TodayView() {
             </motion.div>
           </div>
           <div style={{ textAlign: "center", marginTop: 14 }}>
-            <Button onClick={() => setBreathing((b) => !b)}>
+            <Button
+              onClick={() => {
+                if (!breathing) setBreathCycles(0);
+                setBreathing((b) => !b);
+              }}
+            >
               {breathing ? "Stop" : "Start breathing"}
             </Button>
+            {(breathing || breathCycles > 0) && (
+              <div className="hint" style={{ marginTop: 10, marginBottom: 0 }} role="status">
+                {breathCycles} full cycle{breathCycles === 1 ? "" : "s"} completed
+                {breathCycles >= 4 ? " — nicely done 🌿" : ""}
+              </div>
+            )}
           </div>
         </Card>
+      </Reveal>
+
+      <Reveal>
+        <section className="day-summary" aria-label="Day summary">
+          <div className="eyebrow" style={{ textAlign: "center" }}>
+            {isToday ? "Today so far" : fmtDate(selectedDate)}
+          </div>
+          <div className="summary-grid">
+            <div><div className="summary-big">{completion}%</div><div className="summary-label">habits tended</div></div>
+            <div><div className="summary-big">+{dayXp}</div><div className="summary-label">XP earned</div></div>
+            <div><div className="summary-big">{day.water}/{state.settings.waterGoal}</div><div className="summary-label">glasses of water</div></div>
+            <div><div className="summary-big">{day.mood ? MOODS[day.mood - 1] : "—"}</div><div className="summary-label">mood</div></div>
+          </div>
+          <p className="closing-line" style={{ margin: "18px 0 0" }}>
+            {allDone
+              ? "Every star is shining. Rest well 🌙"
+              : completion >= 50
+                ? "More than halfway — the garden notices."
+                : "Small things, tended daily, become a life."}
+          </p>
+        </section>
       </Reveal>
     </>
   );

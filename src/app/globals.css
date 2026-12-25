@@ -468,3 +468,36 @@ label.small { display: block; font-size: 13px; font-weight: 650; color: var(--mu
   font-family: var(--serif); font-style: italic; font-size: clamp(19px, 3.4vw, 24px);
   margin-bottom: 20px; color: var(--ink);
 }
+
+/* ── Today (Phase 3) ────────────────────────────────────────────────────── */
+.day-nav {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; flex-wrap: wrap; margin-bottom: 18px;
+}
+.day-nav-label { font-family: var(--serif); font-style: italic; color: var(--muted); font-size: 16px; }
+.day-nav .btn:disabled { opacity: .4; cursor: default; }
+.now-tag {
+  font-size: 12px; font-weight: 700; letter-spacing: .04em; white-space: nowrap;
+  background: var(--accent-soft); color: var(--ink);
+  padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line);
+}
+.level-up { border-color: var(--accent); background: var(--accent-soft); font-size: 15.5px; }
+.habit { position: relative; }
+.xp-pop {
+  position: absolute; right: 58px; top: 6px; pointer-events: none;
+  font-weight: 750; font-size: 14px; color: var(--accent);
+  font-family: var(--serif); font-style: italic;
+}
+.garden-full {
+  border-bottom-color: var(--accent);
+  background: radial-gradient(ellipse 80% 90% at 50% 100%, var(--accent-soft), transparent 75%);
+  border-radius: 14px 14px 0 0;
+}
+.day-summary { text-align: center; padding: 30px 16px 8px; }
+.summary-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px;
+  max-width: 640px; margin: 20px auto 0;
+}
+.summary-big { font-family: var(--serif); font-size: clamp(24px, 5vw, 34px); font-weight: 600; }
+.summary-label { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+@media (max-width: 560px) { .summary-grid { grid-template-columns: repeat(2, 1fr); } }
