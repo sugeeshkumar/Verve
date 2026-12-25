@@ -21,7 +21,7 @@ const FLOWERS = ["🌷", "🌼", "🌸", "🌻", "🪻", "🌺", "🌹", "🪷",
 
 export default function TodayView() {
   const {
-    state, patch, patchDay, selectedDate, setSelectedDate, todayKey, hour, theme,
+    state, patch, patchDay, selectedDate, setSelectedDate, todayKey, hour, theme, lighting,
   } = usePlanner();
   const [xpPop, setXpPop] = useState<{ id: string; xp: number; key: number } | null>(null);
   const [levelUp, setLevelUp] = useState<string | null>(null);
@@ -93,7 +93,7 @@ export default function TodayView() {
     <>
       <header className="hero">
         <AnimatePresence mode="wait">
-          <Scene key={theme} theme={theme} />
+          <Scene key={`${theme}-${lighting}`} theme={theme} lighting={lighting} />
         </AnimatePresence>
         <div className="hero-text">
           <div className="date">{fmtDate(selectedDate)}</div>

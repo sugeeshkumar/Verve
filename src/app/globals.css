@@ -187,7 +187,7 @@ nav.tabs .tab.sel { background: var(--accent); color: var(--accent-ink); }
 /* ── hero ───────────────────────────────────────────────────────────────── */
 .hero {
   position: relative; border-radius: 24px; overflow: hidden;
-  min-height: 252px; margin-bottom: 20px; box-shadow: var(--shadow-lift);
+  min-height: 196px; margin-bottom: 20px; box-shadow: var(--shadow-lift);
   border: 1px solid var(--line);
 }
 .scene { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -397,8 +397,33 @@ label.small { display: block; font-size: 13px; font-weight: 650; color: var(--mu
 }
 
 /* ── Home (Phase 2) ─────────────────────────────────────────────────────── */
-.hero-home { min-height: 340px; }
-@media (max-width: 560px) { .hero-home { min-height: 300px; } }
+/* ── Home widget board (Phase B, reference) ───────────────────────────────
+   Desktop: dense multi-widget board. Mobile: widgets adapt by content —
+   large illustrations and lists full-width, compact pairs side by side.
+   Never force every widget into two columns. */
+.board { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 0 18px; }
+.board-cell { min-width: 0; }
+.board-cell.span-4 { grid-column: span 4; }
+.board-cell.span-6 { grid-column: span 6; }
+.board-cell.span-8 { grid-column: span 8; }
+.board-cell.span-12 { grid-column: span 12; }
+.board .card { height: calc(100% - 18px); }
+@media (max-width: 900px) {
+  .board-cell.span-4, .board-cell.span-8 { grid-column: span 12; }
+}
+@media (max-width: 760px) {
+  .board { gap: 0 12px; }
+  .board-cell.span-6.pair { grid-column: span 6; }
+  .board .grid3 { grid-template-columns: minmax(0, 1fr); }
+  .board .card { padding: 16px; }
+}
+@media (max-width: 420px) {
+  /* very small phones: water/check-in stack rather than squeeze */
+  .board-cell.span-6.pair { grid-column: span 12; }
+}
+
+.hero-home { min-height: 264px; }
+@media (max-width: 560px) { .hero-home { min-height: 228px; } }
 .hero-scene { position: absolute; inset: -48px 0; }
 .hero-scene .scene { height: 100%; }
 .scroll-cue {

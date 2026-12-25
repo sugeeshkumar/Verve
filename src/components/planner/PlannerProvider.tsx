@@ -5,6 +5,7 @@
 // If saved data is corrupt, saving is PAUSED and the raw data is preserved
 // until the user explicitly chooses what to do — never silently overwritten.
 
+import { lightingForHour, type Lighting } from "@/lib/landscape";
 import {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
   type ReactNode,
@@ -36,6 +37,7 @@ interface PlannerContextValue {
   previewHour: number | null;
   setPreviewHour: (h: number | null) => void;
   theme: ThemeId;
+  lighting: Lighting;
   patch: (fn: (s: PlannerState) => PlannerState) => void;
   patchDay: (dateKey: string, fn: (d: DayEntry) => void) => void;
   importData: (file: File) => Promise<{ ok: boolean; message: string }>;
@@ -122,6 +124,7 @@ export default function PlannerProvider({ children }: { children: ReactNode }) {
       previewHour,
       setPreviewHour,
       theme,
+      lighting: lightingForHour(hour),
       patch,
       patchDay,
       exportData: () => {

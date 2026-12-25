@@ -6,8 +6,12 @@
 
 import { motion, useReducedMotion } from "framer-motion";
 import type { ThemeId } from "@/lib/store";
+import { LIGHTING, type Lighting } from "@/lib/landscape";
 
-export default function Scene({ theme }: { theme: ThemeId }) {
+export default function Scene({
+  theme, lighting = "day",
+}: { theme: ThemeId; lighting?: Lighting }) {
+  const light = LIGHTING[lighting];
   const reduce = useReducedMotion();
   const fade = reduce
     ? { initial: false as const, animate: { opacity: 1 }, exit: { opacity: 0 } }
@@ -19,7 +23,7 @@ export default function Scene({ theme }: { theme: ThemeId }) {
       };
   return (
     <motion.svg
-      key={theme}
+      key={`${theme}-${lighting}`}
       {...fade}
       className="scene"
       viewBox="0 0 800 340"
@@ -195,6 +199,32 @@ export default function Scene({ theme }: { theme: ThemeId }) {
             return <circle key={i} className="scene-light" style={{ animationDelay: `${i * 0.28}s` }} cx={x} cy={y} r="6" fill={colors[i % 4]} opacity="0.95" />;
           })}
         </>
+      )}
+      {/* Phase B: time-of-day lighting over every theme scene */}
+      <defs>
+        <linearGradient id="lighting-overlay" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={light.overlay[0]} />
+          <stop offset="0.55" stopColor={light.overlay[1]} />
+          <stop offset="1" stopColor={light.overlay[2]} />
+        </linearGradient>
+      </defs>
+      <rect width="800" height="340" fill="url(#lighting-overlay)" opacity={light.overlayOpacity} />
+      {light.stars &&
+        Array.from({ length: 42 }).map((_, i) => (
+          <circle
+            key={`ls-${i}`} className="scene-star"
+            style={{ animationDelay: `${(i % 7) * 0.45}s` }}
+            cx={(i * 191) % 800} cy={(i * 73) % 190}
+            r={(i % 3) * 0.7 + 1} fill="#ffffff" opacity={0.4 + (i % 5) * 0.12}
+          />
+        ))}
+      <circle
+        className="scene-sun-glow" cx={light.celestial.x} cy={light.celestial.y}
+        r={light.celestial.r + 26} fill={light.celestial.glow} opacity="0.35"
+      />
+      <circle cx={light.celestial.x} cy={light.celestial.y} r={light.celestial.r} fill={light.celestial.fill} />
+      {lighting === "night" && (
+        <circle cx={light.celestial.x - 12} cy={light.celestial.y - 8} r={light.celestial.r - 4} fill="#1c2748" opacity="0.55" />
       )}
     </motion.svg>
   );

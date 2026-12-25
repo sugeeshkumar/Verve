@@ -14,7 +14,7 @@ import { useRef, useState } from "react";
 import Scene from "@/components/Scene";
 import { usePlanner } from "@/components/planner/PlannerProvider";
 import {
-  Button, Card, LeafDivider, MOODS, Pill, ProgressBar, Reveal,
+  Button, Card, MOODS, Pill, ProgressBar, Reveal,
   SectionHeading, fmtDate, inr,
 } from "@/components/ui/primitives";
 import {
@@ -25,15 +25,8 @@ import { spineFor } from "@/lib/books";
 
 const FLOWERS = ["🌷", "🌼", "🌸", "🌻", "🪻", "🌺", "🌹", "🪷", "🌾", "🍀"];
 
-const RHYTHM = [
-  { label: "Morning", hint: "meadow light", range: [5, 12], icon: "🌤️" },
-  { label: "Afternoon", hint: "coral calm", range: [12, 17], icon: "🪸" },
-  { label: "Evening", hint: "koi pond gold", range: [17, 22], icon: "🐠" },
-  { label: "Night", hint: "stars & rest", range: [22, 29], icon: "🌙" },
-] as const;
-
 export default function HomeView() {
-  const { state, patch, patchDay, todayKey, hour, theme } = usePlanner();
+  const { state, patch, patchDay, todayKey, hour, theme, lighting } = usePlanner();
   const [quickTitle, setQuickTitle] = useState("");
   const reduce = useReducedMotion();
   const heroRef = useRef<HTMLElement>(null);
@@ -50,7 +43,6 @@ export default function HomeView() {
   const xp = totalXp(state);
   const level = levelFor(xp);
   const streak = streakFor(state, todayKey);
-  const hourNorm = hour < 5 ? hour + 24 : hour;
 
   const monday = (() => {
     const d = fromKey(todayKey);
@@ -108,7 +100,7 @@ export default function HomeView() {
       >
         <motion.div className="hero-scene" style={{ y: sceneY }}>
           <AnimatePresence mode="wait">
-            <Scene key={theme} theme={theme} />
+            <Scene key={`${theme}-${lighting}`} theme={theme} lighting={lighting} />
           </AnimatePresence>
         </motion.div>
         <motion.div className="hero-text" style={{ y: textY }}>
@@ -137,15 +129,6 @@ export default function HomeView() {
             </div>
           </motion.div>
         </motion.div>
-        <div className="scroll-cue" aria-hidden="true">
-          <span>scroll</span>
-          <motion.span
-            animate={reduce ? {} : { y: [0, 6, 0] }}
-            transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
-          >
-            ↓
-          </motion.span>
-        </div>
       </motion.header>
 
       {/* ── important dates: dashboard shows them only on the day ─────── */}
@@ -169,8 +152,9 @@ export default function HomeView() {
         </Reveal>
       )}
 
+      <div className="board">
       {/* ── quick to-do: capture sudden tasks before they slip away ───── */}
-      <Reveal>
+      <Reveal className="board-cell span-4">
         <Card className="quick-todo">
           <SectionHeading
             title="Quick to-do ✏️"
@@ -258,7 +242,7 @@ export default function HomeView() {
       </Reveal>
 
       {/* ── today's garden, tendable from Home ───────────────────────── */}
-      <Reveal>
+      <Reveal className="board-cell span-8">
         <Card>
           <SectionHeading
             title="Today in your garden"
@@ -313,8 +297,7 @@ export default function HomeView() {
       </Reveal>
 
       {/* ── water + check-in, interactive ────────────────────────────── */}
-      <div className="grid2">
-        <Reveal>
+        <Reveal className="board-cell span-6 pair">
           <Card>
             <SectionHeading
               title="Water"
@@ -359,7 +342,7 @@ export default function HomeView() {
           </Card>
         </Reveal>
 
-        <Reveal>
+        <Reveal className="board-cell span-6 pair">
           <Card>
             <SectionHeading
               title="Check in"
@@ -396,33 +379,9 @@ export default function HomeView() {
             </div>
           </Card>
         </Reveal>
-      </div>
-
-      {/* ── rhythm of the day ────────────────────────────────────────── */}
-      <Reveal>
-        <section className="rhythm" aria-label="Rhythm of your day">
-          <div className="eyebrow" style={{ textAlign: "center" }}>
-            Your planner changes with your day
-          </div>
-          <div className="rhythm-track">
-            {RHYTHM.map((phase) => {
-              const active = hourNorm >= phase.range[0] && hourNorm < phase.range[1];
-              return (
-                <div key={phase.label} className={active ? "rhythm-phase active" : "rhythm-phase"}>
-                  <div className="rhythm-icon" aria-hidden="true">{phase.icon}</div>
-                  <div className="rhythm-label">{phase.label}</div>
-                  <div className="rhythm-hint">{phase.hint}</div>
-                  {active && <div className="rhythm-now">you are here</div>}
-                </div>
-              );
-            })}
-          </div>
-          <LeafDivider />
-        </section>
-      </Reveal>
 
       {/* ── week strip ───────────────────────────────────────────────── */}
-      <Reveal>
+      <Reveal className="board-cell span-12">
         <Card>
           <SectionHeading
             title="This week"
@@ -456,7 +415,7 @@ export default function HomeView() {
       </Reveal>
 
       {/* ── growth / life / journal snapshots ────────────────────────── */}
-      <div className="grid3">
+      <div className="grid3 board-cell span-12">
         <Reveal>
           <Link href="/growth" className="card widget">
             <div className="widget-label">Growth</div>
@@ -532,23 +491,7 @@ export default function HomeView() {
           </Link>
         </Reveal>
       </div>
-
-      <Reveal>
-        <section className="home-closing">
-          <p className="closing-line">
-            {allDone
-              ? "The garden is tended. Rest well tonight 🌙"
-              : hourNorm >= 22
-                ? "The day is nearly done — a few lines in your journal?"
-                : "Small things, tended daily, become a life."}
-          </p>
-          <div className="row" style={{ justifyContent: "center", flexWrap: "wrap" }}>
-            <Link className="btn" href="/today">Open Today</Link>
-            <Link className="btn ghost" href="/journal">Evening reflection</Link>
-            <Link className="btn ghost" href="/settings">Pick your vibe</Link>
-          </div>
-        </section>
-      </Reveal>
+      </div>
     </>
   );
 }
