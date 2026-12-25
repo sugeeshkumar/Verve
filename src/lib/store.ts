@@ -48,6 +48,7 @@ export interface MoneyEntry {
 export interface Skill {
   id: string; name: string;
   sessions: { id: string; date: string; minutes: number; note: string }[];
+  icon?: string; targetMinutes?: number; // v2, Phase 4
 }
 export interface Plan { id: string; title: string; date: string; note: string; done: boolean; }
 
@@ -199,6 +200,8 @@ export function validateAndMigrate(input: unknown): ValidationResult {
     if (isObj(sk) && isStr(sk.id) && isStr(sk.name)) {
       skills.push({
         id: sk.id, name: sk.name,
+        ...(isStr(sk.icon) ? { icon: sk.icon } : {}),
+        ...(isNum(sk.targetMinutes) && sk.targetMinutes > 0 ? { targetMinutes: sk.targetMinutes } : {}),
         sessions: (Array.isArray(sk.sessions) ? sk.sessions : [])
           .filter((x): x is Record<string, unknown> => isObj(x))
           .map((x) => ({

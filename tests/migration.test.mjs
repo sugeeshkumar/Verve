@@ -54,3 +54,16 @@ test("v2 data round-trips unchanged in content", () => {
   assert.equal(twice.migratedFrom, 2);
   assert.deepEqual(twice.state, once.state);
 });
+
+test("Phase 4 skill icon/target survive validation; junk is dropped", () => {
+  const r = validateAndMigrate(structuredClone(v1));
+  r.state.skills.push({
+    id: "sk1", name: "Piano", icon: "🎹", targetMinutes: 600,
+    sessions: [{ id: "s1", date: "2026-12-25", minutes: 30, note: "scales" }],
+  });
+  const again = validateAndMigrate(structuredClone(r.state));
+  assert.equal(again.ok, true);
+  assert.equal(again.state.skills[0].icon, "🎹");
+  assert.equal(again.state.skills[0].targetMinutes, 600);
+  assert.equal(again.state.skills[0].sessions[0].minutes, 30);
+});
