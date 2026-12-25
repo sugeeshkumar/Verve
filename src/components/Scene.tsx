@@ -37,9 +37,9 @@ export default function Scene({ theme }: { theme: ThemeId }) {
           </defs>
           <rect width="800" height="340" fill="url(#sky-m)" />
           <circle cx="640" cy="80" r="42" fill="#ffd66e" />
-          <circle cx="640" cy="80" r="62" fill="#ffd66e" opacity="0.25" />
-          <ellipse cx="180" cy="70" rx="70" ry="20" fill="#ffffff" opacity="0.85" />
-          <ellipse cx="430" cy="50" rx="55" ry="16" fill="#ffffff" opacity="0.7" />
+          <circle className="scene-sun-glow" cx="640" cy="80" r="62" fill="#ffd66e" opacity="0.25" />
+          <ellipse className="scene-cloud" cx="180" cy="70" rx="70" ry="20" fill="#ffffff" opacity="0.85" />
+          <ellipse className="scene-cloud slow" cx="430" cy="50" rx="55" ry="16" fill="#ffffff" opacity="0.7" />
           <path d="M0 230 Q200 160 420 220 T800 200 V340 H0Z" fill="#8fce8f" />
           <path d="M0 280 Q260 215 520 270 T800 260 V340 H0Z" fill="#5da86b" />
           <path d="M330 340 Q400 285 470 340Z" fill="#bfe6f2" opacity="0.9" />
@@ -71,14 +71,14 @@ export default function Scene({ theme }: { theme: ThemeId }) {
           {[
             [150, 90, 8], [210, 150, 5], [600, 80, 7], [660, 170, 5], [420, 60, 6], [90, 210, 5],
           ].map(([x, y, r], i) => (
-            <circle key={i} cx={x} cy={y} r={r} fill="none" stroke="#dff6ff" strokeWidth="2" opacity="0.8" />
+            <circle key={i} className="scene-bubble" style={{ animationDelay: `${i * 0.9}s` }} cx={x} cy={y} r={r} fill="none" stroke="#dff6ff" strokeWidth="2" opacity="0.8" />
           ))}
           <path d="M0 300 Q200 270 400 295 T800 285 V340 H0Z" fill="#e8d8a8" />
           <g stroke="#ff8fa3" strokeWidth="10" strokeLinecap="round" fill="none">
             <path d="M110 305 v-45 M110 280 l-22-20 M110 272 l24-24" />
             <path d="M680 308 v-55 M680 282 l-26-22 M680 274 l26-26" stroke="#ffb26e" />
           </g>
-          <g fill="#ffd66e">
+          <g className="scene-fish" fill="#ffd66e">
             <ellipse cx="330" cy="140" rx="26" ry="13" />
             <polygon points="352,140 378,126 378,154" />
             <ellipse cx="500" cy="200" rx="20" ry="10" fill="#f2a7bb" />
@@ -100,7 +100,7 @@ export default function Scene({ theme }: { theme: ThemeId }) {
           <rect width="800" height="340" fill="url(#pond)" />
           <circle cx="400" cy="95" r="46" fill="#fff3d6" opacity="0.95" />
           {[250, 300, 360].map((y, i) => (
-            <ellipse key={i} cx="400" cy={y - 90} rx={150 + i * 90} ry="14" fill="none" stroke="#ffffff" strokeWidth="2" opacity="0.25" />
+            <ellipse key={i} className="scene-ripple" style={{ animationDelay: `${i * 1.4}s` }} cx="400" cy={y - 90} rx={150 + i * 90} ry="14" fill="none" stroke="#ffffff" strokeWidth="2" opacity="0.25" />
           ))}
           {[
             [150, 250, 46], [640, 220, 38], [520, 290, 30], [250, 305, 28],
@@ -110,7 +110,7 @@ export default function Scene({ theme }: { theme: ThemeId }) {
               <polygon points={`${x},${y} ${x + r},${y - r * 0.5} ${x + r},${y + r * 0.5}`} fill="#2e6f63" />
             </g>
           ))}
-          <g>
+          <g className="scene-koi">
             <ellipse cx="360" cy="235" rx="42" ry="16" fill="#ff8c5a" transform="rotate(-18 360 235)" />
             <polygon points="322,248 292,232 300,262" fill="#ff8c5a" />
             <circle cx="378" cy="226" r="9" fill="#ffffff" opacity="0.85" />
@@ -132,13 +132,13 @@ export default function Scene({ theme }: { theme: ThemeId }) {
             </linearGradient>
           </defs>
           <rect width="800" height="340" fill="url(#night)" />
-          <path d="M0 90 Q220 30 430 80 T800 55 V0 H0Z" fill="#57e6b8" opacity="0.18" />
+          <path className="scene-aurora" d="M0 90 Q220 30 430 80 T800 55 V0 H0Z" fill="#57e6b8" opacity="0.18" />
           <path d="M0 130 Q260 65 500 115 T800 95 V20 H0Z" fill="#7aa2ff" opacity="0.14" />
           {Array.from({ length: 60 }).map((_, i) => {
             const x = (i * 137) % 800;
             const y = (i * 89) % 240;
             const r = (i % 3) * 0.7 + 1;
-            return <circle key={i} cx={x} cy={y} r={r} fill="#ffffff" opacity={0.35 + (i % 5) * 0.13} />;
+            return <circle key={i} className="scene-star" style={{ animationDelay: `${(i % 7) * 0.45}s` }} cx={x} cy={y} r={r} fill="#ffffff" opacity={0.35 + (i % 5) * 0.13} />;
           })}
           <circle cx="650" cy="78" r="34" fill="#f6ecd2" />
           <circle cx="636" cy="68" r="30" fill="#141b3d" />
@@ -164,7 +164,7 @@ export default function Scene({ theme }: { theme: ThemeId }) {
           <rect width="800" height="340" fill="url(#xmas)" />
           <circle cx="120" cy="65" r="28" fill="#f6ecd2" />
           {Array.from({ length: 45 }).map((_, i) => (
-            <circle key={i} cx={(i * 173) % 800} cy={(i * 67) % 300} r={1.6 + (i % 3)} fill="#ffffff" opacity="0.8" />
+            <circle key={i} className="scene-snow" style={{ animationDelay: `${(i % 9) * 0.7}s` }} cx={(i * 173) % 800} cy={(i * 67) % 300} r={1.6 + (i % 3)} fill="#ffffff" opacity="0.8" />
           ))}
           <path d="M0 280 Q260 240 520 272 T800 262 V340 H0Z" fill="#eef3fb" />
           {[
@@ -192,7 +192,7 @@ export default function Scene({ theme }: { theme: ThemeId }) {
             const x = 30 + i * 62;
             const y = 52 + Math.sin(i * 1.1) * 16;
             const colors = ["#ffd66e", "#ff8fa3", "#7ae0b8", "#7aa2ff"];
-            return <circle key={i} cx={x} cy={y} r="6" fill={colors[i % 4]} opacity="0.95" />;
+            return <circle key={i} className="scene-light" style={{ animationDelay: `${i * 0.28}s` }} cx={x} cy={y} r="6" fill={colors[i % 4]} opacity="0.95" />;
           })}
         </>
       )}

@@ -5,6 +5,7 @@
 // from [data-theme] on the wrapper.
 
 import Link from "next/link";
+import { motion, useReducedMotion } from "framer-motion";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { usePlanner } from "@/components/planner/PlannerProvider";
@@ -21,6 +22,7 @@ const NAV = [
 
 export default function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const reduce = useReducedMotion();
   const { theme, loadStatus, saveFailed, downloadCorruptRaw, resetAll } = usePlanner();
 
   return (
@@ -46,7 +48,15 @@ export default function AppShell({ children }: { children: ReactNode }) {
               className={pathname === item.href ? "nav-link sel" : "nav-link"}
               aria-current={pathname === item.href ? "page" : undefined}
             >
-              {item.label}
+              <span className="nav-label">{item.label}</span>
+              {pathname === item.href && (
+                <motion.span
+                  className="nav-indicator"
+                  layoutId={reduce ? undefined : "nav-indicator"}
+                  transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                  aria-hidden="true"
+                />
+              )}
             </Link>
           ))}
         </nav>
@@ -87,7 +97,14 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <span>Saving failed — this browser may be out of storage or in private mode. Export a backup from Settings to keep your data safe.</span>
           </div>
         )}
-        {children}
+        <motion.div
+          key={pathname}
+          initial={reduce ? false : { opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+        >
+          {children}
+        </motion.div>
         <footer className="footer">
           <span>Verve · Grow at your own pace</span>
           <span className="footer-dot">·</span>
@@ -105,6 +122,14 @@ export default function AppShell({ children }: { children: ReactNode }) {
           >
             <span className="tab-icon" aria-hidden="true">{item.icon}</span>
             <span className="tab-label">{item.label}</span>
+            {pathname === item.href && (
+              <motion.span
+                className="tab-indicator"
+                layoutId={reduce ? undefined : "tab-indicator"}
+                transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                aria-hidden="true"
+              />
+            )}
           </Link>
         ))}
       </nav>

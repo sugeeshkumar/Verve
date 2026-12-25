@@ -631,3 +631,90 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
   color: var(--accent); font-weight: 650; text-decoration: underline;
 }
 .iconbtn:disabled { opacity: .35; cursor: default; }
+
+/* ── Animation polish (Phase 7) ─────────────────────────────────────────── */
+/* Nav indicators */
+.nav-link { position: relative; }
+.nav-indicator {
+  position: absolute; left: 14px; right: 14px; bottom: 4px; height: 3px;
+  border-radius: 99px; background: var(--accent); display: block;
+}
+.tab { position: relative; }
+.tab-indicator {
+  position: absolute; top: 5px; left: 50%; margin-left: -14px;
+  width: 28px; height: 3px; border-radius: 99px; background: var(--accent);
+  display: block;
+}
+.tab-icon { transition: transform .25s cubic-bezier(.22,1,.36,1); display: inline-block; }
+.tab.sel .tab-icon { transform: translateY(-2px) scale(1.12); }
+.wordmark-leaf { transition: transform .4s cubic-bezier(.22,1,.36,1); display: inline-block; }
+.wordmark:hover .wordmark-leaf { transform: rotate(-7deg) scale(1.08); }
+
+/* Tactile micro-interactions */
+.btn { transition: transform .15s ease, background .25s ease, border-color .25s, box-shadow .25s; }
+.btn:hover { transform: translateY(-1px); }
+.btn:active { transform: translateY(0) scale(.975); }
+.card { transition: box-shadow .35s ease, border-color .35s ease; }
+a.card.widget:hover { box-shadow: var(--shadow); border-color: var(--accent); }
+.face, .dot, .chip, .tag, .iconbtn, .milestone {
+  transition: transform .18s cubic-bezier(.22,1,.36,1), background .25s, border-color .25s, opacity .25s;
+}
+.face:hover, .chip:hover, .tag:hover { transform: translateY(-1px); }
+.face:active, .dot:active, .chip:active { transform: scale(.92); }
+.face.sel { transform: scale(1.1); }
+.habit .tick, .home-habit .tick { transition: background .25s, border-color .25s, transform .3s cubic-bezier(.34,1.56,.64,1); }
+.habit.done .tick, .home-habit.done .tick { transform: scale(1.12); }
+input, select, textarea { transition: border-color .25s ease, box-shadow .25s ease; }
+input:focus, select:focus, textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  outline: none;
+}
+.daycell { transition: transform .2s ease, border-color .25s, background .25s; }
+.daycell:hover { transform: translateY(-2px); border-color: var(--accent); }
+.journal-entry { transition: background .3s ease; border-radius: 12px; }
+.progress > div { border-radius: 99px; }
+
+/* Ambient scene life — slow, natural, never distracting */
+.scene [class^="scene-"] { transform-box: fill-box; transform-origin: center; }
+@keyframes drift { from { transform: translateX(-14px); } to { transform: translateX(18px); } }
+.scene-cloud { animation: drift 16s ease-in-out infinite alternate; }
+.scene-cloud.slow { animation-duration: 24s; }
+@keyframes sun-breathe { 0%,100% { opacity: .18; transform: scale(1); } 50% { opacity: .32; transform: scale(1.07); } }
+.scene-sun-glow { animation: sun-breathe 7s ease-in-out infinite; }
+@keyframes bubble-rise {
+  0% { transform: translateY(10px); opacity: .25; }
+  50% { opacity: .85; }
+  100% { transform: translateY(-26px); opacity: .2; }
+}
+.scene-bubble { animation: bubble-rise 6s ease-in-out infinite; }
+@keyframes fish-sway { 0%,100% { transform: translate(0,0); } 50% { transform: translate(16px,-6px); } }
+.scene-fish { animation: fish-sway 9s ease-in-out infinite; }
+@keyframes ripple-breathe { 0%,100% { opacity: .12; transform: scaleX(.97); } 50% { opacity: .34; transform: scaleX(1.03); } }
+.scene-ripple { animation: ripple-breathe 7s ease-in-out infinite; }
+@keyframes koi-glide { 0%,100% { transform: translate(0,0) rotate(0deg); } 50% { transform: translate(12px,5px) rotate(1.2deg); } }
+.scene-koi { animation: koi-glide 11s ease-in-out infinite; }
+@keyframes twinkle { 0%,100% { opacity: .25; } 50% { opacity: .95; } }
+.scene-star { animation: twinkle 3.6s ease-in-out infinite; }
+@keyframes aurora-sway { 0%,100% { transform: translateX(-10px); opacity: .14; } 50% { transform: translateX(12px); opacity: .24; } }
+.scene-aurora { animation: aurora-sway 13s ease-in-out infinite; }
+@keyframes snowfall {
+  0% { transform: translate(0,-8px); opacity: .35; }
+  50% { opacity: .9; }
+  100% { transform: translate(-7px,20px); opacity: .3; }
+}
+.scene-snow { animation: snowfall 8s linear infinite; }
+@keyframes light-glow { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
+.scene-light { animation: light-glow 2.8s ease-in-out infinite; }
+
+/* Calmer nights: everything slows after dark */
+[data-theme="night"] .scene-star { animation-duration: 5.5s; }
+[data-theme="night"] .card { transition-duration: .55s; }
+
+/* Reduced motion: stillness, fully honoured */
+@media (prefers-reduced-motion: reduce) {
+  .scene [class^="scene-"], .tab-icon, .wordmark-leaf { animation: none !important; }
+  .btn:hover, .face:hover, .chip:hover, .tag:hover, .daycell:hover,
+  a.card.widget:hover { transform: none; }
+  .face.sel, .tab.sel .tab-icon { transform: none; }
+}

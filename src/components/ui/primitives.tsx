@@ -77,6 +77,7 @@ export function Pill({ children }: { children: ReactNode }) {
 }
 
 export function ProgressBar({ value, label }: { value: number; label?: string }) {
+  const reduce = useReducedMotion();
   const pct = Math.round(Math.min(1, Math.max(0, value)) * 100);
   return (
     <div
@@ -87,7 +88,13 @@ export function ProgressBar({ value, label }: { value: number; label?: string })
       aria-valuemax={100}
       aria-label={label}
     >
-      <div style={{ width: `${pct}%` }} />
+      <motion.div
+        initial={reduce ? false : { width: 0 }}
+        whileInView={{ width: `${pct}%` }}
+        viewport={{ once: true }}
+        animate={{ width: `${pct}%` }}
+        transition={{ duration: reduce ? 0 : 0.8, ease: [0.22, 1, 0.36, 1] }}
+      />
     </div>
   );
 }
