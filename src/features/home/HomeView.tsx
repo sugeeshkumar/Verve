@@ -14,25 +14,18 @@ import { useRef, useState } from "react";
 import Scene from "@/components/Scene";
 import { usePlanner } from "@/components/planner/PlannerProvider";
 import {
-  Button, Card, LeafDivider, MOODS, Pill, ProgressBar, Reveal,
+  Button, Card, MOODS, Pill, ProgressBar, Reveal,
   SectionHeading, fmtDate, inr,
 } from "@/components/ui/primitives";
 import {
   addDays, doneCount, emptyDay, fromKey, greetingForHour, levelFor,
-  plansForDay, streakFor, toKey, totalXp, uid,
+  habitConsistency, nextPlanDate, plansForDay, streakFor, toKey, totalXp, uid,
 } from "@/lib/store";
-
-const FLOWERS = ["🌷", "🌼", "🌸", "🌻", "🪻", "🌺", "🌹", "🪷", "🌾", "🍀"];
-
-const RHYTHM = [
-  { label: "Morning", hint: "meadow light", range: [5, 12], icon: "🌤️" },
-  { label: "Afternoon", hint: "coral calm", range: [12, 17], icon: "🪸" },
-  { label: "Evening", hint: "koi pond gold", range: [17, 22], icon: "🐠" },
-  { label: "Night", hint: "stars & rest", range: [22, 29], icon: "🌙" },
-] as const;
+import { spineFor } from "@/lib/books";
+import { GardenTree, HabitTiles, MoodCheckin, WaterGlass } from "@/components/planner/widgets";
 
 export default function HomeView() {
-  const { state, patch, patchDay, todayKey, hour, theme } = usePlanner();
+  const { state, patch, patchDay, todayKey, hour, theme, lighting } = usePlanner();
   const [quickTitle, setQuickTitle] = useState("");
   const reduce = useReducedMotion();
   const heroRef = useRef<HTMLElement>(null);
@@ -49,7 +42,6 @@ export default function HomeView() {
   const xp = totalXp(state);
   const level = levelFor(xp);
   const streak = streakFor(state, todayKey);
-  const hourNorm = hour < 5 ? hour + 24 : hour;
 
   const monday = (() => {
     const d = fromKey(todayKey);
@@ -63,6 +55,14 @@ export default function HomeView() {
   const weekPossible = state.habits.length * 7;
 
   const todaysPlans = plansForDay(state, todayKey);
+  const upcoming = state.plans
+    .map((plan) => ({ plan, date: nextPlanDate(plan, addDays(todayKey, 1)) }))
+    .filter((x): x is { plan: typeof x.plan; date: string } => x.date !== null)
+    .sort((a, b) => a.date.localeCompare(b.date))[0];
+  const openTasks = state.quickTasks.filter((t) => !t.done).length;
+  const nextMilestone = state.goals
+    .filter((g) => !g.archived)
+    .flatMap((g) => g.milestones.filter((m) => !m.done).map((m) => ({ goal: g, milestone: m })))[0];
   const activeGoal = state.goals.find((g) => !g.archived);
   const goalDone = activeGoal?.milestones.filter((m) => m.done).length ?? 0;
   const reading = state.books.find((b) => b.status === "reading");
@@ -76,6 +76,15 @@ export default function HomeView() {
   const latestJournal = Object.entries(state.days)
     .filter(([, d]) => d.journal.trim())
     .sort(([a], [b]) => b.localeCompare(a))[0];
+
+  const moodHistory = Array.from({ length: 7 }, (_, i) => {
+    const key = addDays(todayKey, i - 6);
+    const d = state.days[key];
+    return { key, mood: d?.mood ?? null, energy: d?.energy ?? null };
+  });
+  const consistency = Object.fromEntries(
+    state.habits.map((h) => [h.id, habitConsistency(state, h.id, todayKey)])
+  );
 
   const toggleHabit = (id: string, habitXp: number) =>
     patchDay(todayKey, (d) => {
@@ -107,7 +116,7 @@ export default function HomeView() {
       >
         <motion.div className="hero-scene" style={{ y: sceneY }}>
           <AnimatePresence mode="wait">
-            <Scene key={theme} theme={theme} />
+            <Scene key={`${theme}-${lighting}`} theme={theme} lighting={lighting} />
           </AnimatePresence>
         </motion.div>
         <motion.div className="hero-text" style={{ y: textY }}>
@@ -136,15 +145,6 @@ export default function HomeView() {
             </div>
           </motion.div>
         </motion.div>
-        <div className="scroll-cue" aria-hidden="true">
-          <span>scroll</span>
-          <motion.span
-            animate={reduce ? {} : { y: [0, 6, 0] }}
-            transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
-          >
-            ↓
-          </motion.span>
-        </div>
       </motion.header>
 
       {/* ── important dates: dashboard shows them only on the day ─────── */}
@@ -168,8 +168,33 @@ export default function HomeView() {
         </Reveal>
       )}
 
+      {(upcoming || openTasks > 0 || nextMilestone) && (
+        <Reveal>
+          <Card className="coming-up">
+            <div className="coming-up-row">
+              <span className="coming-up-label">Coming up</span>
+              {upcoming && (
+                <Link href="/life" className="coming-up-item">
+                  🗓️ {upcoming.plan.title} · {fmtDate(upcoming.date)}
+                </Link>
+              )}
+              {openTasks > 0 && (
+                <span className="coming-up-item">✏️ {openTasks} quick task{openTasks === 1 ? "" : "s"} open</span>
+              )}
+              {nextMilestone && (
+                <Link href="/growth" className="coming-up-item">
+                  🎯 Next step: {nextMilestone.milestone.title}
+                </Link>
+              )}
+              <Link href="/today" className="coming-up-item">🪷 Breathe for a minute</Link>
+            </div>
+          </Card>
+        </Reveal>
+      )}
+
+      <div className="board">
       {/* ── quick to-do: capture sudden tasks before they slip away ───── */}
-      <Reveal>
+      <Reveal className="board-cell span-4">
         <Card className="quick-todo">
           <SectionHeading
             title="Quick to-do ✏️"
@@ -257,49 +282,20 @@ export default function HomeView() {
       </Reveal>
 
       {/* ── today's garden, tendable from Home ───────────────────────── */}
-      <Reveal>
+      <Reveal className="board-cell span-8">
         <Card>
           <SectionHeading
             title="Today in your garden"
             hint="Tend habits right here — each one blooms and earns XP."
             action={<Link className="btn ghost" href="/today">Open Today →</Link>}
           />
-          <div className="garden" aria-hidden="true">
-            {state.habits.map((h, i) => {
-              const isDone = day.doneHabits.includes(h.id);
-              return (
-                <motion.span
-                  key={h.id}
-                  className={isDone ? "flower" : "flower seed"}
-                  animate={
-                    reduce ? { scale: 1 }
-                    : isDone ? { scale: [0.4, 1.25, 1], rotate: [0, -6, 0] }
-                    : { scale: 1 }
-                  }
-                  transition={{ duration: 0.55, ease: "easeOut" }}
-                >
-                  {isDone ? FLOWERS[i % FLOWERS.length] : "🌱"}
-                </motion.span>
-              );
-            })}
-          </div>
-          <div className="home-habits">
-            {state.habits.map((h) => {
-              const isDone = day.doneHabits.includes(h.id);
-              return (
-                <button
-                  key={h.id}
-                  className={isDone ? "home-habit done" : "home-habit"}
-                  aria-pressed={isDone}
-                  onClick={() => toggleHabit(h.id, h.xp)}
-                >
-                  <span aria-hidden="true">{h.icon}</span>
-                  <span className="home-habit-name">{h.name}</span>
-                  <span className="tick" aria-hidden="true">{isDone ? "✓" : ""}</span>
-                </button>
-              );
-            })}
-          </div>
+          <GardenTree habits={state.habits} doneIds={day.doneHabits} />
+          <HabitTiles
+            habits={state.habits}
+            doneIds={day.doneHabits}
+            consistency={consistency}
+            onToggle={(h) => toggleHabit(h.id, h.xp)}
+          />
           <label className="small" htmlFor="home-focus">Daily focus</label>
           <input
             id="home-focus"
@@ -312,53 +308,22 @@ export default function HomeView() {
       </Reveal>
 
       {/* ── water + check-in, interactive ────────────────────────────── */}
-      <div className="grid2">
-        <Reveal>
+        <Reveal className="board-cell span-6 pair">
           <Card>
             <SectionHeading
               title="Water"
               hint={`${day.water} of ${state.settings.waterGoal} glasses — every sip counts.`}
             />
-            <div className="row" style={{ gap: 16 }}>
-              <div className="big-glass" aria-hidden="true">
-                <span
-                  className="fill"
-                  style={{ height: `${Math.min(100, (day.water / state.settings.waterGoal) * 100)}%` }}
-                />
-              </div>
-              <div>
-                <div className="widget-big">
-                  {day.water}
-                  <span style={{ fontSize: 17, color: "var(--muted)" }}>
-                    {" "}/ {state.settings.waterGoal}
-                  </span>
-                </div>
-                <div className="row" style={{ marginTop: 10 }}>
-                  <Button
-                    onClick={() =>
-                      patchDay(todayKey, (d) => {
-                        d.water = Math.min(state.settings.waterGoal, d.water + 1);
-                      })
-                    }
-                  >
-                    + One glass 💧
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    aria-label="Remove one glass"
-                    onClick={() =>
-                      patchDay(todayKey, (d) => { d.water = Math.max(0, d.water - 1); })
-                    }
-                  >
-                    −
-                  </Button>
-                </div>
-              </div>
-            </div>
+            <WaterGlass
+              water={day.water}
+              goal={state.settings.waterGoal}
+              onAdd={() => patchDay(todayKey, (d) => { d.water = d.water + 1; })}
+              onRemove={() => patchDay(todayKey, (d) => { d.water = Math.max(0, d.water - 1); })}
+            />
           </Card>
         </Reveal>
 
-        <Reveal>
+        <Reveal className="board-cell span-6 pair">
           <Card>
             <SectionHeading
               title="Check in"
@@ -368,60 +333,17 @@ export default function HomeView() {
                   : "Five seconds, honestly."
               }
             />
-            <div className="faces" role="group" aria-label="Mood">
-              {MOODS.map((m, i) => (
-                <button
-                  key={m}
-                  className={day.mood === i + 1 ? "face sel" : "face"}
-                  aria-label={`Mood ${i + 1} of 5`}
-                  aria-pressed={day.mood === i + 1}
-                  onClick={() => patchDay(todayKey, (d) => { d.mood = i + 1; })}
-                >
-                  {m}
-                </button>
-              ))}
-            </div>
-            <label className="small">Energy</label>
-            <div className="dots" role="group" aria-label="Energy">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button
-                  key={n}
-                  aria-label={`Energy ${n} of 5`}
-                  aria-pressed={day.energy === n}
-                  className={(day.energy ?? 0) >= n ? "dot on" : "dot"}
-                  onClick={() => patchDay(todayKey, (d) => { d.energy = n; })}
-                />
-              ))}
-            </div>
+            <MoodCheckin
+              day={day}
+              history={moodHistory}
+              onMood={(mood) => patchDay(todayKey, (d) => { d.mood = mood; })}
+              onEnergy={(energy) => patchDay(todayKey, (d) => { d.energy = energy; })}
+            />
           </Card>
         </Reveal>
-      </div>
-
-      {/* ── rhythm of the day ────────────────────────────────────────── */}
-      <Reveal>
-        <section className="rhythm" aria-label="Rhythm of your day">
-          <div className="eyebrow" style={{ textAlign: "center" }}>
-            Your planner changes with your day
-          </div>
-          <div className="rhythm-track">
-            {RHYTHM.map((phase) => {
-              const active = hourNorm >= phase.range[0] && hourNorm < phase.range[1];
-              return (
-                <div key={phase.label} className={active ? "rhythm-phase active" : "rhythm-phase"}>
-                  <div className="rhythm-icon" aria-hidden="true">{phase.icon}</div>
-                  <div className="rhythm-label">{phase.label}</div>
-                  <div className="rhythm-hint">{phase.hint}</div>
-                  {active && <div className="rhythm-now">you are here</div>}
-                </div>
-              );
-            })}
-          </div>
-          <LeafDivider />
-        </section>
-      </Reveal>
 
       {/* ── week strip ───────────────────────────────────────────────── */}
-      <Reveal>
+      <Reveal className="board-cell span-12">
         <Card>
           <SectionHeading
             title="This week"
@@ -455,7 +377,7 @@ export default function HomeView() {
       </Reveal>
 
       {/* ── growth / life / journal snapshots ────────────────────────── */}
-      <div className="grid3">
+      <div className="grid3 board-cell span-12">
         <Reveal>
           <Link href="/growth" className="card widget">
             <div className="widget-label">Growth</div>
@@ -485,6 +407,26 @@ export default function HomeView() {
                 </div>
               </>
             )}
+            {state.books.length > 0 && (
+              <>
+                <div className="mini-shelf" aria-hidden="true">
+                  {state.books.slice(0, 9).map((b) => {
+                    const sp = spineFor(b);
+                    return (
+                      <span
+                        key={b.id} className="mini-spine"
+                        style={{
+                          width: Math.round(sp.width * 0.42),
+                          height: Math.round(sp.height * 0.32),
+                          background: sp.colour.bg,
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+                <div className="mini-shelf-plank" aria-hidden="true" />
+              </>
+            )}
           </Link>
         </Reveal>
         <Reveal>
@@ -511,23 +453,7 @@ export default function HomeView() {
           </Link>
         </Reveal>
       </div>
-
-      <Reveal>
-        <section className="home-closing">
-          <p className="closing-line">
-            {allDone
-              ? "The garden is tended. Rest well tonight 🌙"
-              : hourNorm >= 22
-                ? "The day is nearly done — a few lines in your journal?"
-                : "Small things, tended daily, become a life."}
-          </p>
-          <div className="row" style={{ justifyContent: "center", flexWrap: "wrap" }}>
-            <Link className="btn" href="/today">Open Today</Link>
-            <Link className="btn ghost" href="/journal">Evening reflection</Link>
-            <Link className="btn ghost" href="/settings">Pick your vibe</Link>
-          </div>
-        </section>
-      </Reveal>
+      </div>
     </>
   );
 }

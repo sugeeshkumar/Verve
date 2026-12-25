@@ -131,6 +131,34 @@ export default function JournalView() {
           </Card></Reveal>
         </div>
 
+        <Reveal>
+          <Card>
+            <SectionHeading
+              title="This month in ink"
+              hint="A dot for every day you wrote. Tap a day to open it."
+            />
+            <div className="journal-dots">
+              {Array.from({ length: new Date(fromKey(todayKey).getFullYear(), fromKey(todayKey).getMonth() + 1, 0).getDate() }, (_, i) => {
+                const key = `${todayKey.slice(0, 8)}${String(i + 1).padStart(2, "0")}`;
+                const d = state.days[key];
+                const wrote = !!(d?.journal.trim() || d?.goodThings.some((g) => g.trim()));
+                return (
+                  <button
+                    key={key}
+                    className={`journal-dot${wrote ? " wrote" : ""}${key === todayKey ? " today" : ""}`}
+                    disabled={key > todayKey}
+                    aria-label={`${key}${wrote ? ", wrote" : ""}`}
+                    title={key}
+                    onClick={() => { setSelectedDate(key); router.push("/today"); }}
+                  >
+                    {i + 1}
+                  </button>
+                );
+              })}
+            </div>
+          </Card>
+        </Reveal>
+
         {randomEntry && (
           <Reveal>
             <Card className="revisit">

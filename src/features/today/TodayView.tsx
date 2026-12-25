@@ -13,15 +13,14 @@ import {
   Reveal, SectionHeading, fmtDate,
 } from "@/components/ui/primitives";
 import {
-  addDays, doneCount, emptyDay, greetingForHour, levelFor, streakFor,
+  addDays, doneCount, emptyDay, greetingForHour, habitConsistency, levelFor, streakFor,
   totalXp, uid,
 } from "@/lib/store";
-
-const FLOWERS = ["🌷", "🌼", "🌸", "🌻", "🪻", "🌺", "🌹", "🪷", "🌾", "🍀"];
+import { GardenTree, HabitTiles, MoodCheckin, WaterGlass } from "@/components/planner/widgets";
 
 export default function TodayView() {
   const {
-    state, patch, patchDay, selectedDate, setSelectedDate, todayKey, hour, theme,
+    state, patch, patchDay, selectedDate, setSelectedDate, todayKey, hour, theme, lighting,
   } = usePlanner();
   const [xpPop, setXpPop] = useState<{ id: string; xp: number; key: number } | null>(null);
   const [levelUp, setLevelUp] = useState<string | null>(null);
@@ -32,6 +31,7 @@ export default function TodayView() {
   const reduce = useReducedMotion();
   const [breathing, setBreathing] = useState(false);
   const [breathPhase, setBreathPhase] = useState("breathe in");
+  const [breathMinutes, setBreathMinutes] = useState(1);
 
   useEffect(() => {
     if (!breathing) return;
@@ -41,10 +41,14 @@ export default function TodayView() {
     const t = setInterval(() => {
       i = (i + 1) % 4;
       setBreathPhase(phases[i]);
-      if (i === 0) setBreathCycles((c) => c + 1);
+      if (i === 0) setBreathCycles((c) => {
+        const next = c + 1;
+        if (next * 16 >= breathMinutes * 60) setBreathing(false);
+        return next;
+      });
     }, 4000);
     return () => clearInterval(t);
-  }, [breathing]);
+  }, [breathing, breathMinutes]);
 
   const day = state.days[selectedDate] ?? emptyDay();
   const isToday = selectedDate === todayKey;
@@ -89,11 +93,20 @@ export default function TodayView() {
     });
   };
 
+  const consistency = Object.fromEntries(
+    state.habits.map((h) => [h.id, habitConsistency(state, h.id, selectedDate)])
+  );
+  const moodHistory = Array.from({ length: 7 }, (_, i) => {
+    const key = addDays(selectedDate, i - 6);
+    const d = state.days[key];
+    return { key, mood: d?.mood ?? null, energy: d?.energy ?? null };
+  });
+
   return (
     <>
       <header className="hero">
         <AnimatePresence mode="wait">
-          <Scene key={theme} theme={theme} />
+          <Scene key={`${theme}-${lighting}`} theme={theme} lighting={lighting} />
         </AnimatePresence>
         <div className="hero-text">
           <div className="date">{fmtDate(selectedDate)}</div>
@@ -180,59 +193,14 @@ export default function TodayView() {
             title="Watering my garden"
             hint="Every habit you finish grows a flower and earns XP."
           />
-          <div className={allDone ? "garden garden-full" : "garden"} aria-hidden="true">
-            {state.habits.map((h, i) => {
-              const isDone = day.doneHabits.includes(h.id);
-              return (
-                <motion.span
-                  key={h.id}
-                  className={isDone ? "flower" : "flower seed"}
-                  animate={
-                    reduce
-                      ? { scale: 1 }
-                      : isDone
-                        ? { scale: [0.4, 1.25, 1], rotate: [0, -6, 0] }
-                        : { scale: 1 }
-                  }
-                  transition={{ duration: 0.55, ease: "easeOut" }}
-                >
-                  {isDone ? FLOWERS[i % FLOWERS.length] : "🌱"}
-                </motion.span>
-              );
-            })}
-          </div>
-          <div style={{ height: 14 }} />
-          {state.habits.map((h) => {
-            const isDone = day.doneHabits.includes(h.id);
-            return (
-              <button
-                key={h.id}
-                className={isDone ? "habit done" : "habit"}
-                aria-pressed={isDone}
-                onClick={() => toggleHabit(h.id, h.xp)}
-              >
-                <span className="icon" aria-hidden="true">{h.icon}</span>
-                <span className="name">{h.name}</span>
-                <span className="xp">+{h.xp} XP</span>
-                <AnimatePresence>
-                  {xpPop?.id === h.id && (
-                    <motion.span
-                      key={xpPop.key}
-                      className="xp-pop"
-                      initial={reduce ? false : { opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: -14 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: 0.9, ease: "easeOut" }}
-                      aria-hidden="true"
-                    >
-                      +{xpPop.xp} XP 🌷
-                    </motion.span>
-                  )}
-                </AnimatePresence>
-                <span className="tick" aria-hidden="true">{isDone ? "✓" : ""}</span>
-              </button>
-            );
-          })}
+          <GardenTree habits={state.habits} doneIds={day.doneHabits} />
+          <HabitTiles
+            habits={state.habits}
+            doneIds={day.doneHabits}
+            consistency={consistency}
+            popId={xpPop?.id ?? null}
+            onToggle={(h) => toggleHabit(h.id, h.xp)}
+          />
           {state.habits.length === 0 && (
             <EmptyState>No habits yet — plant your first one below 🌿</EmptyState>
           )}
@@ -275,23 +243,12 @@ export default function TodayView() {
               title="Drink water"
               hint={`Every sip → one tap 💧 ${day.water} of ${state.settings.waterGoal} glasses`}
             />
-            <div className="glasses">
-              {Array.from({ length: state.settings.waterGoal }).map((_, i) => (
-                <button
-                  key={i}
-                  className="glass"
-                  aria-label={`Glass ${i + 1}${day.water > i ? ", filled" : ""}`}
-                  aria-pressed={day.water > i}
-                  onClick={() =>
-                    patchDay(selectedDate, (d) => {
-                      d.water = d.water === i + 1 ? i : i + 1;
-                    })
-                  }
-                >
-                  <span className="fill" style={{ height: day.water > i ? "88%" : "0%" }} />
-                </button>
-              ))}
-            </div>
+            <WaterGlass
+              water={day.water}
+              goal={state.settings.waterGoal}
+              onAdd={() => patchDay(selectedDate, (d) => { d.water = d.water + 1; })}
+              onRemove={() => patchDay(selectedDate, (d) => { d.water = Math.max(0, d.water - 1); })}
+            />
           </Card>
         </Reveal>
 
@@ -302,31 +259,12 @@ export default function TodayView() {
               hint="How's the mood, how's the energy?"
               action={phase === "afternoon" ? <span className="now-tag">🪸 this afternoon</span> : undefined}
             />
-            <div className="faces" role="group" aria-label="Mood">
-              {MOODS.map((m, i) => (
-                <button
-                  key={m}
-                  className={day.mood === i + 1 ? "face sel" : "face"}
-                  aria-label={`Mood ${i + 1} of 5`}
-                  aria-pressed={day.mood === i + 1}
-                  onClick={() => patchDay(selectedDate, (d) => { d.mood = i + 1; })}
-                >
-                  {m}
-                </button>
-              ))}
-            </div>
-            <label className="small">Energy</label>
-            <div className="dots" role="group" aria-label="Energy">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button
-                  key={n}
-                  aria-label={`Energy ${n} of 5`}
-                  aria-pressed={day.energy === n}
-                  className={(day.energy ?? 0) >= n ? "dot on" : "dot"}
-                  onClick={() => patchDay(selectedDate, (d) => { d.energy = n; })}
-                />
-              ))}
-            </div>
+            <MoodCheckin
+              day={day}
+              history={moodHistory}
+              onMood={(mood) => patchDay(selectedDate, (d) => { d.mood = mood; })}
+              onEnergy={(energy) => patchDay(selectedDate, (d) => { d.energy = energy; })}
+            />
             <label className="small">Sleep last night</label>
             <div className="row spread">
               <Button
@@ -407,17 +345,36 @@ export default function TodayView() {
           />
           <div className="breath-wrap">
             <motion.div
-              className="breath"
+              className="breath-petals"
               animate={
                 breathing && !reduce
-                  ? { scale: breathPhase === "breathe in" || breathPhase === "hold" ? 1.35 : 1 }
-                  : { scale: 1 }
+                  ? { scale: breathPhase === "breathe in" || breathPhase === "hold" ? 1.3 : 1,
+                      rotate: breathPhase === "breathe in" ? 12 : 0 }
+                  : { scale: 1, rotate: 0 }
               }
               transition={{ duration: 4, ease: "easeInOut" }}
-              aria-live="polite"
+              aria-hidden="true"
             >
-              {breathing ? breathPhase : "ready?"}
+              {[0, 60, 120, 180, 240, 300].map((deg) => (
+                <span key={deg} className="breath-petal" style={{ transform: `rotate(${deg}deg) translateY(-34px)` }} />
+              ))}
+              <span className="breath-centre" />
             </motion.div>
+            <div className="breath-phase" aria-live="polite">
+              {breathing ? breathPhase : "ready?"}
+            </div>
+          </div>
+          <div className="row" style={{ justifyContent: "center", marginTop: 10 }} role="group" aria-label="Breathing duration">
+            {[1, 3, 5, 10].map((m) => (
+              <button
+                key={m}
+                className={breathMinutes === m ? "chip sel" : "chip"}
+                aria-pressed={breathMinutes === m}
+                onClick={() => setBreathMinutes(m)}
+              >
+                {m} min
+              </button>
+            ))}
           </div>
           <div style={{ textAlign: "center", marginTop: 14 }}>
             <Button

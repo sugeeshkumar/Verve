@@ -80,3 +80,59 @@ Date: 2026-12-25 · Branch: `feature/verve-redesign`
 8. Settings: export a backup, import it back (preview shows counts),
    restore the safety copy. Toggle reduced-motion in OS settings and
    confirm the app goes still.
+
+---
+
+# Reference redesign (Phases A–F) — 2026-12-25/26
+
+Recreating the reference planner experience (desktop board recording,
+"my planner has a sunrise AND a sunset") in Verve's botanical identity.
+Gap analysis: `~/workspace/goals/verve-personal-planner/files/verve-reference-gap-analysis.md`
+(outside repo). One commit per phase on `feature/verve-redesign`:
+
+- A `74bef28` Bookshelf — wooden Reading/To read/Finished shelves, stable
+  auto-derived spines + manual colour, front-cover reading books,
+  page-based progress (+5/+10/+25, finish estimate), full-width detail
+  panel (fixes star overflow), Home mini shelf.
+- B `7b6619b` Home widget board (12-col desktop, content-adaptive mobile,
+  never forced two columns); sunrise/day/sunset/night lighting in all
+  5 themes, pinned themes keep scene but change lighting.
+- C `81028f4` Garden tree blooming with habits, illustrated water glass
+  (beyond-goal allowed), habit tiles with XP + 7-day consistency,
+  labelled mood faces + energy meter + 7-day strip. Shared Home/Today.
+- D `3092a8d` Month heatmap + month navigation + monthly stats,
+  38-week consistency grid, 14-night sleep history, habit x/7 + x/30,
+  life-balance rings (7 areas, last 30 days, derived only).
+- E `08b7d61` Coming-up strip, editable goal/milestone/plan text,
+  milestone Add button, goal target dates, yearly plan repeats,
+  botanical breathing petals with 1/3/5/10-min durations, journal dots.
+- F sample-data sweep (26 books incl. long titles, 60 days history,
+  yearly plans) round-trips unchanged; mobile layout guards asserted.
+
+Data: every new field additive/optional (`spineColor`, `pages`,
+`currentPage`, `finishedAt`, `targetDate`, `repeatYearly`); storage key
+and v2 schema unchanged; old backups import; rating/mood/energy clamped.
+
+Automated: 52/52 tests (`npm test`). Build clean; all 7 routes +
+manifest HTTP 200 locally.
+
+## On-phone checklist (Sugeesh, after deploy)
+
+1. Home: landscape lighting matches time of day; greeting/pills readable.
+2. Home board: garden tree blooms when a habit tile is ticked; water
+   glass fills, +Pour works past goal; mood labels fit; coming-up strip.
+3. Growth → Library: Silent patient on Reading shelf, Think straight
+   spine on Finished with stars; tap each — detail panel full-width,
+   stars inside the card; change a spine colour, reload, colour stays;
+   add total pages to Silent patient, use +10 pages.
+4. Settings: pin each theme, preview different hours — scene stays,
+   lighting changes sunrise/day/sunset/night.
+5. Week: month heatmap colours + mood faces; ← → months; 38-week grid
+   scrolls sideways; sleep bars show.
+6. Life: life-balance rings + %; edit a plan title; toggle 🔁 yearly
+   on a birthday and check countdown.
+7. Growth: edit goal title/milestone text; Add step button; set a
+   target date, see days-to-go.
+8. Today: breathing petals open/close; 1-min session stops itself.
+9. Journal: "This month in ink" dots; tap a written day.
+10. Data: export a backup, re-import it — everything identical.

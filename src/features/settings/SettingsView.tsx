@@ -18,7 +18,7 @@ const HABIT_ICONS = ["🌱", "☀️", "🚶", "💻", "📖", "🧹", "🌙", "
 
 export default function SettingsView() {
   const {
-    state, patch, previewHour, setPreviewHour, todayKey,
+    state, patch, previewHour, setPreviewHour, todayKey, lighting,
     exportData, previewImport, confirmImport, hasSafetyCopy, restoreSafetyCopy,
     resetAll,
   } = usePlanner();
@@ -94,7 +94,7 @@ export default function SettingsView() {
                   }
                 >
                   <span className="vibe-scene" aria-hidden="true">
-                    <Scene theme={t.id} />
+                    <Scene theme={t.id} lighting={lighting} />
                   </span>
                   <span className="vname">{t.name}</span>
                   <span className="vhint">{t.hint}</span>

@@ -35,11 +35,17 @@ export interface Milestone { id: string; title: string; done: boolean; }
 export interface Goal {
   id: string; title: string; target: string; milestones: Milestone[];
   archived?: boolean; // v2
+  targetDate?: string; // Phase E, additive: YYYY-MM-DD
 }
 export interface Book {
   id: string; title: string; author: string;
   status: "want" | "reading" | "finished";
   progress?: number; rating?: number | null; notes?: string; cover?: string; // v2
+  // Phase A (reference bookshelf) — all additive/optional, old data loads fine:
+  spineColor?: string;   // manual spine colour (palette id in lib/books.ts)
+  pages?: number;        // total pages, when known (page-based progress)
+  currentPage?: number;  // current page, when known
+  finishedAt?: string;   // YYYY-MM-DD the book was finished
 }
 export interface MoneyEntry {
   id: string; date: string; label: string; amount: number;
@@ -50,7 +56,10 @@ export interface Skill {
   sessions: { id: string; date: string; minutes: number; note: string }[];
   icon?: string; targetMinutes?: number; // v2, Phase 4
 }
-export interface Plan { id: string; title: string; date: string; note: string; done: boolean; }
+export interface Plan {
+  id: string; title: string; date: string; note: string; done: boolean;
+  repeatYearly?: boolean; // Phase E, additive (birthdays, anniversaries)
+}
 export interface QuickTask { id: string; title: string; done: boolean; }
 
 export interface Settings {
@@ -144,8 +153,8 @@ export function validateAndMigrate(input: unknown): ValidationResult {
     if (isObj(raw.habitXp))
       for (const [id, xp] of Object.entries(raw.habitXp)) if (isNum(xp)) habitXp[id] = xp;
     days[key] = {
-      mood: isNum(raw.mood) ? raw.mood : null,
-      energy: isNum(raw.energy) ? raw.energy : null,
+      mood: isNum(raw.mood) ? Math.min(5, Math.max(1, Math.round(raw.mood))) : null,
+      energy: isNum(raw.energy) ? Math.min(5, Math.max(1, Math.round(raw.energy))) : null,
       water: isNum(raw.water) ? raw.water : 0,
       sleepMinutes: isNum(raw.sleepMinutes) ? raw.sleepMinutes : null,
       goodThings: [isStr(gt[0]) ? gt[0] : "", isStr(gt[1]) ? gt[1] : "", isStr(gt[2]) ? gt[2] : ""],
@@ -166,6 +175,8 @@ export function validateAndMigrate(input: unknown): ValidationResult {
           .filter((m): m is Record<string, unknown> => isObj(m) && isStr(m.title))
           .map((m) => ({ id: isStr(m.id) ? m.id : uid(), title: m.title as string, done: m.done === true })),
         ...(g.archived === true ? { archived: true } : {}),
+        ...(isStr(g.targetDate) && /^\d{4}-\d{2}-\d{2}$/.test(g.targetDate)
+          ? { targetDate: g.targetDate } : {}),
       });
     } else errors.push("A goal entry is malformed.");
   }
@@ -178,9 +189,17 @@ export function validateAndMigrate(input: unknown): ValidationResult {
         id: b.id, title: b.title, author: isStr(b.author) ? b.author : "",
         status: b.status === "reading" || b.status === "finished" ? b.status : "want",
         ...(isNum(b.progress) ? { progress: Math.min(100, Math.max(0, b.progress)) } : {}),
-        ...(isNum(b.rating) ? { rating: b.rating } : {}),
+        ...(isNum(b.rating) ? { rating: Math.min(5, Math.max(1, Math.round(b.rating))) } : {}),
         ...(isStr(b.notes) ? { notes: b.notes } : {}),
         ...(isStr(b.cover) ? { cover: b.cover } : {}),
+        ...(isStr(b.spineColor) ? { spineColor: b.spineColor } : {}),
+        ...(isNum(b.pages) && b.pages > 0 ? { pages: Math.round(b.pages) } : {}),
+        ...(isNum(b.currentPage) && b.currentPage >= 0
+          ? { currentPage: Math.min(Math.round(b.currentPage),
+              isNum(b.pages) && b.pages > 0 ? Math.round(b.pages) : Math.round(b.currentPage)) }
+          : {}),
+        ...(isStr(b.finishedAt) && /^\d{4}-\d{2}-\d{2}$/.test(b.finishedAt)
+          ? { finishedAt: b.finishedAt } : {}),
       });
     } else errors.push("A book entry is malformed.");
   }
@@ -217,7 +236,11 @@ export function validateAndMigrate(input: unknown): ValidationResult {
   const plans: Plan[] = [];
   if (Array.isArray(input.plans)) for (const p of input.plans) {
     if (isObj(p) && isStr(p.id) && isStr(p.title))
-      plans.push({ id: p.id, title: p.title, date: isStr(p.date) ? p.date : "", note: isStr(p.note) ? p.note : "", done: p.done === true });
+      plans.push({
+        id: p.id, title: p.title, date: isStr(p.date) ? p.date : "",
+        note: isStr(p.note) ? p.note : "", done: p.done === true,
+        ...(p.repeatYearly === true ? { repeatYearly: true } : {}),
+      });
   }
 
   const quickTasks: QuickTask[] = [];
@@ -321,7 +344,22 @@ export function doneCount(state: PlannerState, day: DayEntry): number {
 
 /** Plans & important dates to surface on the dashboard: only on their day. */
 export function plansForDay(state: PlannerState, dayKey: string): Plan[] {
-  return state.plans.filter((p) => !p.done && p.date === dayKey);
+  return state.plans.filter((p) => {
+    if (p.done || !p.date) return false;
+    if (p.date === dayKey) return true;
+    // Yearly repeats (birthdays) land on the same month-day every year.
+    return p.repeatYearly === true && p.date.slice(5) === dayKey.slice(5);
+  });
+}
+
+/** Next occurrence of a plan on/after todayKey, or null. Yearly plans roll
+ *  forward to next year once this year's date has passed. */
+export function nextPlanDate(plan: Plan, todayKey: string): string | null {
+  if (plan.done || !plan.date) return null;
+  if (!plan.repeatYearly) return plan.date >= todayKey ? plan.date : null;
+  const thisYear = `${todayKey.slice(0, 4)}-${plan.date.slice(5)}`;
+  if (thisYear >= todayKey) return thisYear;
+  return `${Number(todayKey.slice(0, 4)) + 1}-${plan.date.slice(5)}`;
 }
 
 export function streakFor(state: PlannerState, todayKey: string): number {
@@ -354,4 +392,69 @@ export function greetingForHour(hour: number): string {
   if (hour >= 12 && hour < 17) return "Good afternoon";
   if (hour >= 17 && hour < 22) return "Good evening";
   return "Good night";
+}
+
+/** Phase C: how many of the last `days` days included this habit. */
+export function habitConsistency(
+  state: PlannerState, habitId: string, todayKey: string, days = 7
+): number {
+  let count = 0;
+  for (let i = 0; i < days; i++) {
+    if (state.days[addDays(todayKey, -i)]?.doneHabits.includes(habitId)) count++;
+  }
+  return count;
+}
+
+/** Phase D: heatmap intensity 0–4 for a day's habit completion. */
+export function heatLevel(done: number, total: number): number {
+  if (total <= 0 || done <= 0) return 0;
+  const ratio = done / total;
+  if (ratio >= 1) return 4;
+  if (ratio >= 0.66) return 3;
+  if (ratio >= 0.33) return 2;
+  return 1;
+}
+
+export interface LifeArea { label: string; icon: string; value: number; hint: string; }
+
+/** Phase D: life-balance areas from the last 30 days of existing data.
+ *  Values are 0–1; no new tracking burden, everything is derived. */
+export function lifeBalance(state: PlannerState, todayKey: string): LifeArea[] {
+  const keys = Array.from({ length: 30 }, (_, i) => addDays(todayKey, i - 29));
+  const days = keys.map((k) => state.days[k]).filter(Boolean);
+  const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+  const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+
+  const habitDone = days.reduce((s, d) => s + doneCount(state, d), 0);
+  const habitPossible = state.habits.length * 30;
+  const waterAvg = avg(days.map((d) => d.water));
+  const sleepAvg = avg(days.map((d) => d.sleepMinutes).filter((v): v is number => v != null));
+  const moodAvg = avg(days.map((d) => d.mood).filter((v): v is number => v != null));
+  const learnMins = state.skills.reduce(
+    (s, sk) => s + sk.sessions
+      .filter((x) => keys.includes(x.date))
+      .reduce((a, x) => a + x.minutes, 0), 0);
+  const journalDays = days.filter((d) => d.journal.trim()).length;
+  const monthPrefix = todayKey.slice(0, 7);
+  const monthIn = state.money.filter((m) => m.type === "in" && m.date.startsWith(monthPrefix))
+    .reduce((s, m) => s + m.amount, 0);
+  const monthSave = state.money.filter((m) => m.type === "save" && m.date.startsWith(monthPrefix))
+    .reduce((s, m) => s + m.amount, 0);
+
+  return [
+    { label: "Habits", icon: "🌿", value: clamp01(habitPossible ? habitDone / habitPossible : 0),
+      hint: `${habitDone}/${habitPossible} tended` },
+    { label: "Water", icon: "💧", value: clamp01(state.settings.waterGoal ? waterAvg / state.settings.waterGoal : 0),
+      hint: `${waterAvg.toFixed(1)} glasses/day` },
+    { label: "Sleep", icon: "🌙", value: clamp01(sleepAvg / 480),
+      hint: sleepAvg ? `${Math.floor(sleepAvg / 60)}h ${Math.round(sleepAvg % 60)}m avg` : "not tracked yet" },
+    { label: "Mood", icon: "🙂", value: clamp01(moodAvg / 5),
+      hint: moodAvg ? `${moodAvg.toFixed(1)}/5 avg` : "no check-ins yet" },
+    { label: "Learning", icon: "📚", value: clamp01(learnMins / 600),
+      hint: `${learnMins} min this month` },
+    { label: "Journal", icon: "🪶", value: clamp01(journalDays / 30),
+      hint: `${journalDays}/30 days` },
+    { label: "Saving", icon: "🌱", value: clamp01(monthIn > 0 ? monthSave / monthIn : monthSave > 0 ? 1 : 0),
+      hint: monthIn > 0 ? `${Math.round((monthSave / monthIn) * 100)}% of income` : "this month" },
+  ];
 }

@@ -10,7 +10,7 @@ import {
   Button, Card, EmptyState, MOODS, PageHeading, ProgressBar, Reveal,
   SectionHeading, fmtDate,
 } from "@/components/ui/primitives";
-import { addDays, doneCount, fromKey, toKey } from "@/lib/store";
+import { addDays, doneCount, fromKey, habitConsistency, heatLevel, toKey } from "@/lib/store";
 
 function mondayOf(key: string) {
   const d = fromKey(key);
@@ -23,6 +23,7 @@ export default function WeekView() {
   const router = useRouter();
   const thisMonday = useMemo(() => mondayOf(todayKey), [todayKey]);
   const [monday, setMonday] = useState(thisMonday);
+  const [month, setMonth] = useState(todayKey.slice(0, 7));
   const isThisWeek = monday === thisMonday;
 
   const weekKeys = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
@@ -62,7 +63,25 @@ export default function WeekView() {
     .map((k) => ({ k, n: state.days[k] ? doneCount(state, state.days[k]) : 0 }))
     .sort((a, b) => b.n - a.n)[0];
 
-  const monthStart = monday.slice(0, 8) + "01";
+  const monthStart = `${month}-01`;
+  const shiftMonth = (by: number) => {
+    const d = fromKey(monthStart);
+    d.setMonth(d.getMonth() + by);
+    setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+  };
+  const monthKeys = Array.from({ length: 31 }, (_, i) =>
+    `${month}-${String(i + 1).padStart(2, "0")}`).filter((k) => fromKey(k).getMonth() === fromKey(monthStart).getMonth());
+  const monthStats = stats(monthKeys.filter((k) => k <= todayKey));
+  const monthPossible = state.habits.length * monthKeys.filter((k) => k <= todayKey).length;
+  const sleepHistory = Array.from({ length: 14 }, (_, i) => {
+    const key = addDays(todayKey, i - 13);
+    return { key, mins: state.days[key]?.sleepMinutes ?? null };
+  });
+  const consistency38 = Array.from({ length: 38 * 7 }, (_, i) => {
+    const key = addDays(thisMonday, i - 37 * 7);
+    const d = state.days[key];
+    return { key, level: key > todayKey ? -1 : heatLevel(d ? doneCount(state, d) : 0, state.habits.length) };
+  });
   const first = fromKey(monthStart);
   const daysInMonth = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
   const leadBlanks = (first.getDay() + 6) % 7;
@@ -162,7 +181,7 @@ export default function WeekView() {
       <div className="grid2">
         <Reveal>
           <Card>
-            <SectionHeading title="Habit consistency" hint="How each habit showed up this week." />
+            <SectionHeading title="Habit consistency" hint="This week, and the last 30 days." />
             {state.habits.length === 0 && <EmptyState>No habits yet.</EmptyState>}
             {state.habits.map((h) => {
               const n = weekKeys.filter((k) => state.days[k]?.doneHabits.includes(h.id)).length;
@@ -172,7 +191,7 @@ export default function WeekView() {
                   <span className="consistency-bar">
                     <ProgressBar value={n / 7} label={`${h.name}: ${n} of 7 days`} />
                   </span>
-                  <span className="consistency-count">{n}/7</span>
+                  <span className="consistency-count">{n}/7 · {habitConsistency(state, h.id, todayKey, 30)}/30</span>
                 </div>
               );
             })}
@@ -225,10 +244,22 @@ export default function WeekView() {
       <Reveal>
         <Card>
           <SectionHeading
-            title="Mood calendar"
-            hint={first.toLocaleDateString("en-IN", { month: "long", year: "numeric" })}
+            title="Month heatmap"
+            hint="Colour is habits tended; the face is mood. Tap a day to open it."
+            action={
+              <span className="row">
+                <Button variant="ghost" onClick={() => shiftMonth(-1)} aria-label="Previous month">←</Button>
+                <strong style={{ fontFamily: "var(--serif)" }}>
+                  {first.toLocaleDateString("en-IN", { month: "long", year: "numeric" })}
+                </strong>
+                <Button
+                  variant="ghost" onClick={() => shiftMonth(1)} aria-label="Next month"
+                  disabled={month >= todayKey.slice(0, 7)}
+                >→</Button>
+              </span>
+            }
           />
-          <div className="moodcal">
+          <div className="moodcal heatmap">
             {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
               <div key={i} className="mc empty"><span className="num" style={{ fontWeight: 700 }}>{d}</span></div>
             ))}
@@ -237,23 +268,76 @@ export default function WeekView() {
             ))}
             {Array.from({ length: daysInMonth }).map((_, i) => {
               const key = `${monthStart.slice(0, 8)}${String(i + 1).padStart(2, "0")}`;
-              const mood = state.days[key]?.mood;
+              const d = state.days[key];
+              const level = heatLevel(d ? doneCount(state, d) : 0, state.habits.length);
+              const future = key > todayKey;
               return (
                 <button
                   key={key}
-                  className="mc"
+                  className={`mc heat-${level}${key === todayKey ? " today" : ""}`}
                   title={key}
                   aria-label={`Open ${key}`}
+                  disabled={future}
                   onClick={() => openDay(key)}
-                  style={{ cursor: "pointer", font: "inherit", color: "inherit" }}
                 >
-                  {mood ? MOODS[mood - 1] : <span className="num">{i + 1}</span>}
+                  <span className="heat-day">{i + 1}</span>
+                  <span className="heat-mood">{d?.mood ? MOODS[d.mood - 1] : ""}</span>
                 </button>
               );
             })}
           </div>
+          <p className="hint" style={{ margin: "12px 0 0" }}>
+            This month so far: {monthStats.done}/{monthPossible} habits
+            ({monthPossible ? Math.round((monthStats.done / monthPossible) * 100) : 0}%)
+            · avg mood {monthStats.avgMood ? monthStats.avgMood.toFixed(1) : "—"}
+            · avg sleep {fmtSleep(monthStats.avgSleep)}
+            · {monthStats.water} glasses of water
+            · journaled {monthStats.journalDays} days
+          </p>
         </Card>
       </Reveal>
+
+      <div className="grid2">
+        <Reveal>
+          <Card>
+            <SectionHeading title="Consistency" hint="The last 38 weeks, one square a day." />
+            <div className="consistency38" aria-hidden="true">
+              {consistency38.map((c) => (
+                <span key={c.key} className={`c38 heat-${Math.max(0, c.level)}${c.level < 0 ? " future" : ""}`} title={c.key} />
+              ))}
+            </div>
+            <div className="row" style={{ gap: 6, marginTop: 10 }}>
+              <span className="small">less</span>
+              {[0, 1, 2, 3, 4].map((l) => <span key={l} className={`c38 heat-${l}`} />)}
+              <span className="small">more</span>
+            </div>
+          </Card>
+        </Reveal>
+        <Reveal>
+          <Card>
+            <SectionHeading title="Sleep history" hint="Last 14 nights. The line is 8 hours." />
+            <div className="sleep-history" aria-hidden="true">
+              {sleepHistory.map((n) => (
+                <div key={n.key} className="sleep-col" title={`${n.key}: ${n.mins ? fmtSleep(n.mins) : "not tracked"}`}>
+                  <div
+                    className="sleep-bar"
+                    style={{ height: n.mins ? `${Math.min(100, (n.mins / 600) * 100)}%` : "3%" }}
+                  />
+                  <div className="sleep-dow">
+                    {fromKey(n.key).toLocaleDateString("en-IN", { weekday: "narrow" })}
+                  </div>
+                </div>
+              ))}
+              <span className="sleep-goal-line" />
+            </div>
+            <p className="hint" style={{ margin: "10px 0 0" }}>
+              {sleepHistory.some((n) => n.mins)
+                ? "Patterns, not pressure — rest counts too 🌙"
+                : "Add sleep in Today and your nights will appear here."}
+            </p>
+          </Card>
+        </Reveal>
+      </div>
     </>
   );
 }
