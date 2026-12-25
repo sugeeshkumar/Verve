@@ -1,32 +1,56 @@
 "use client";
 
-// Settings — themes, habits, preferences, data (existing features extracted
-// in Phase 1; import is now deep-validated with a pre-import safety copy).
+// Settings — Phase 6: real theme scene previews, habit icons/XP/reorder,
+// data overview, import preview before replacing anything, safety-copy
+// restore, export reminder, and a calm two-step reset.
 
-import { useRef, useState } from "react";
-import { usePlanner } from "@/components/planner/PlannerProvider";
+import { useEffect, useRef, useState } from "react";
+import Scene from "@/components/Scene";
+import {
+  usePlanner, type ImportPreview,
+} from "@/components/planner/PlannerProvider";
 import {
   Button, Card, PageHeading, Reveal, SectionHeading,
 } from "@/components/ui/primitives";
-import { THEMES, uid, type ThemeId } from "@/lib/store";
+import { THEMES, uid } from "@/lib/store";
 
-const SWATCH: Record<ThemeId, string> = {
-  meadow: "linear-gradient(#aee3f5, #8fce8f)",
-  coral: "linear-gradient(#3aa6c9, #14506e)",
-  koi: "linear-gradient(#f7c98b, #2e6f63)",
-  night: "linear-gradient(#141A20, #3A4654)",
-  christmas: "linear-gradient(#1E2B26, #8a5a44)",
-};
+const HABIT_ICONS = ["🌱", "☀️", "🚶", "💻", "📖", "🧹", "🌙", "💧", "🏃", "🧘", "🎹", "✍️"];
 
 export default function SettingsView() {
   const {
-    state, patch, previewHour, setPreviewHour,
-    exportData, importData, resetAll,
+    state, patch, previewHour, setPreviewHour, todayKey,
+    exportData, previewImport, confirmImport, hasSafetyCopy, restoreSafetyCopy,
+    resetAll,
   } = usePlanner();
   const [newHabit, setNewHabit] = useState("");
-  const [importMessage, setImportMessage] = useState<string | null>(null);
+  const [newHabitIcon, setNewHabitIcon] = useState("🌱");
+  const [openHabit, setOpenHabit] = useState<string | null>(null);
+  const [importPreview, setImportPreview] = useState<ImportPreview | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [resetStep, setResetStep] = useState(0);
+  const [lastExport, setLastExport] = useState<string | null>(null);
+  const [persisted, setPersisted] = useState<boolean | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const s = state.settings;
+
+  useEffect(() => {
+    try { setLastExport(localStorage.getItem("verve-last-export")); } catch { /* ignore */ }
+    if (navigator.storage?.persisted)
+      navigator.storage.persisted().then(setPersisted).catch(() => setPersisted(null));
+  }, []);
+
+  const journalEntries = Object.values(state.days).filter((d) => d.journal.trim()).length;
+  const storageKb = Math.max(
+    1, Math.round(new Blob([JSON.stringify(state)]).size / 1024)
+  );
+
+  const moveHabit = (index: number, by: number) =>
+    patch((st) => {
+      const next = index + by;
+      if (next < 0 || next >= st.habits.length) return st;
+      [st.habits[index], st.habits[next]] = [st.habits[next], st.habits[index]];
+      return st;
+    });
 
   return (
     <>
@@ -36,7 +60,7 @@ export default function SettingsView() {
           <Card>
             <SectionHeading
               title="Theme"
-              hint="Auto follows your day — meadow morning, coral midday, koi evening, night sky after dark. Or pin one."
+              hint="Auto follows your day — meadow morning, coral midday, koi evening, night sky after dark. Christmas village is yours to pin whenever it feels right. Tap a scene to pin it."
             />
             <div className="seg" style={{ marginBottom: 16 }} role="group" aria-label="Theme mode">
               <button
@@ -60,6 +84,7 @@ export default function SettingsView() {
                   key={t.id}
                   className={s.fixedTheme === t.id && s.themeMode === "fixed" ? "vibe sel" : "vibe"}
                   aria-pressed={s.fixedTheme === t.id && s.themeMode === "fixed"}
+                  aria-label={`Pin ${t.name} theme`}
                   onClick={() =>
                     patch((st) => {
                       st.settings.fixedTheme = t.id;
@@ -68,9 +93,11 @@ export default function SettingsView() {
                     })
                   }
                 >
-                  <div className="swatch" style={{ background: SWATCH[t.id] }} />
-                  <div className="vname">{t.name}</div>
-                  <div className="vhint">{t.hint}</div>
+                  <span className="vibe-scene" aria-hidden="true">
+                    <Scene theme={t.id} />
+                  </span>
+                  <span className="vname">{t.name}</span>
+                  <span className="vhint">{t.hint}</span>
                 </button>
               ))}
             </div>
@@ -100,38 +127,108 @@ export default function SettingsView() {
           <Card>
             <SectionHeading
               title="Your habits"
-              hint="Rename, remove, or add your own. New habits earn 10 XP; past XP never changes."
+              hint="Rename, re-icon, reorder, or remove. Changing XP only affects future completions — past XP never changes."
             />
-            {state.habits.map((h) => (
-              <div key={h.id} className="item">
-                <span style={{ fontSize: 20 }} aria-hidden="true">{h.icon}</span>
-                <input
-                  type="text"
-                  value={h.name}
-                  aria-label="Habit name"
-                  style={{ flex: 1 }}
-                  onChange={(e) =>
-                    patch((st) => {
-                      st.habits.find((x) => x.id === h.id)!.name = e.target.value;
-                      return st;
-                    })
-                  }
-                />
-                <span className="meta">+{h.xp} XP</span>
-                <button
-                  className="iconbtn"
-                  aria-label={`Delete habit ${h.name}`}
-                  onClick={() =>
-                    patch((st) => {
-                      st.habits = st.habits.filter((x) => x.id !== h.id);
-                      return st;
-                    })
-                  }
-                >
-                  ✕
-                </button>
+            {state.habits.map((h, i) => (
+              <div key={h.id}>
+                <div className="item">
+                  <button
+                    className="face"
+                    style={{ width: 42, height: 42, fontSize: 20 }}
+                    aria-label={`Change icon for ${h.name}`}
+                    aria-expanded={openHabit === h.id}
+                    onClick={() => setOpenHabit(openHabit === h.id ? null : h.id)}
+                  >
+                    {h.icon}
+                  </button>
+                  <input
+                    type="text"
+                    value={h.name}
+                    aria-label="Habit name"
+                    style={{ flex: 1 }}
+                    onChange={(e) =>
+                      patch((st) => {
+                        st.habits.find((x) => x.id === h.id)!.name = e.target.value;
+                        return st;
+                      })
+                    }
+                  />
+                  <select
+                    value={h.xp}
+                    aria-label={`XP for ${h.name}`}
+                    style={{ maxWidth: 105 }}
+                    onChange={(e) =>
+                      patch((st) => {
+                        st.habits.find((x) => x.id === h.id)!.xp = Number(e.target.value);
+                        return st;
+                      })
+                    }
+                  >
+                    {[5, 10, 15, 20, 30].map((n) => (
+                      <option key={n} value={n}>+{n} XP</option>
+                    ))}
+                  </select>
+                  <span className="row" style={{ gap: 2 }}>
+                    <button
+                      className="iconbtn" aria-label={`Move ${h.name} up`}
+                      disabled={i === 0} onClick={() => moveHabit(i, -1)}
+                    >↑</button>
+                    <button
+                      className="iconbtn" aria-label={`Move ${h.name} down`}
+                      disabled={i === state.habits.length - 1} onClick={() => moveHabit(i, 1)}
+                    >↓</button>
+                    <button
+                      className="iconbtn"
+                      aria-label={`Delete habit ${h.name}`}
+                      onClick={() => {
+                        if (!confirm(`Remove “${h.name}”? Past days keep their XP.`)) return;
+                        patch((st) => {
+                          st.habits = st.habits.filter((x) => x.id !== h.id);
+                          return st;
+                        });
+                      }}
+                    >
+                      ✕
+                    </button>
+                  </span>
+                </div>
+                {openHabit === h.id && (
+                  <div className="row" style={{ flexWrap: "wrap", gap: 6, padding: "4px 0 12px" }}>
+                    {HABIT_ICONS.map((icon) => (
+                      <button
+                        key={icon}
+                        className={h.icon === icon ? "face sel" : "face"}
+                        style={{ width: 40, height: 40, fontSize: 19 }}
+                        aria-label={`Icon ${icon}`}
+                        aria-pressed={h.icon === icon}
+                        onClick={() =>
+                          patch((st) => {
+                            st.habits.find((x) => x.id === h.id)!.icon = icon;
+                            return st;
+                          })
+                        }
+                      >
+                        {icon}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             ))}
+            <div className="row" style={{ flexWrap: "wrap", gap: 6, marginTop: 14 }}>
+              {HABIT_ICONS.map((icon) => (
+                <button
+                  key={icon}
+                  className={newHabitIcon === icon ? "face sel" : "face"}
+                  style={{ width: 38, height: 38, fontSize: 18 }}
+                  aria-label={`New habit icon ${icon}`}
+                  aria-pressed={newHabitIcon === icon}
+                  onClick={() => setNewHabitIcon(icon)}
+                >
+                  {icon}
+                </button>
+              ))}
+            </div>
             <div className="addrow">
               <input
                 type="text"
@@ -144,7 +241,7 @@ export default function SettingsView() {
                 onClick={() => {
                   if (!newHabit.trim()) return;
                   patch((st) => {
-                    st.habits.push({ id: uid(), name: newHabit.trim(), icon: "🌱", xp: 10 });
+                    st.habits.push({ id: uid(), name: newHabit.trim(), icon: newHabitIcon, xp: 10 });
                     return st;
                   });
                   setNewHabit("");
@@ -187,12 +284,53 @@ export default function SettingsView() {
           <Card>
             <SectionHeading
               title="Your data"
-              hint="Everything lives only in this browser — nothing is sent anywhere. Note: data is tied to this website address, so a different domain starts empty. Export a backup now and then; import restores it anywhere, including old Cozy Planner backups."
+              hint="Everything lives only in this browser — nothing is sent anywhere. Data is tied to this website address, so a different domain starts empty; export/import moves it anywhere, including old Cozy Planner backups."
             />
+            <div className="data-overview">
+              <div><strong>{Object.keys(state.days).length}</strong><span>days</span></div>
+              <div><strong>{journalEntries}</strong><span>journal entries</span></div>
+              <div><strong>{state.habits.length}</strong><span>habits</span></div>
+              <div><strong>{state.goals.length + state.books.length + state.skills.length}</strong><span>goals · books · skills</span></div>
+              <div><strong>~{storageKb} KB</strong><span>on this device</span></div>
+              <div>
+                <strong>{lastExport === todayKey ? "today" : lastExport ?? "never"}</strong>
+                <span>last backup exported</span>
+              </div>
+            </div>
+
+            {persisted === false && (
+              <p className="hint">
+                This browser may clear site data under storage pressure.{" "}
+                <button
+                  className="linkbtn"
+                  onClick={async () => {
+                    const ok = await navigator.storage.persist().catch(() => false);
+                    setPersisted(ok);
+                    setMessage(ok
+                      ? "Storage protection on 🌿 — the browser will keep Verve's data."
+                      : "The browser declined; regular backups are your safety net.");
+                  }}
+                >
+                  Ask it to protect Verve's data
+                </button>
+              </p>
+            )}
+            {persisted === true && (
+              <p className="hint">✓ Storage protection is on — the browser keeps Verve's data.</p>
+            )}
+
             <div className="row" style={{ flexWrap: "wrap" }}>
-              <Button onClick={exportData}>⬇️ Export backup</Button>
+              <Button
+                onClick={() => {
+                  exportData();
+                  setLastExport(todayKey);
+                  setMessage("Backup downloaded 🌿 Keep it somewhere safe.");
+                }}
+              >
+                ⬇️ Export backup
+              </Button>
               <Button variant="ghost" onClick={() => fileRef.current?.click()}>
-                ⬆️ Import backup
+                ⬆️ Import backup…
               </Button>
               <input
                 ref={fileRef}
@@ -202,27 +340,114 @@ export default function SettingsView() {
                 aria-label="Import backup file"
                 onChange={async (e) => {
                   const f = e.target.files?.[0];
-                  if (!f) return;
-                  const result = await importData(f);
-                  setImportMessage(result.message);
                   e.target.value = "";
+                  if (!f) return;
+                  const preview = await previewImport(f);
+                  if (!preview.ok) {
+                    setImportPreview(null);
+                    setMessage(preview.message);
+                  } else {
+                    setImportPreview(preview);
+                    setMessage(null);
+                  }
                 }}
               />
-              <Button
-                variant="danger"
-                onClick={() => {
-                  if (confirm("Erase everything and start fresh? Export a backup first if unsure."))
-                    resetAll();
-                }}
-              >
-                Start fresh
-              </Button>
+              {hasSafetyCopy && (
+                <Button
+                  variant="ghost"
+                  onClick={() => setMessage(restoreSafetyCopy().message)}
+                >
+                  ↩️ Restore safety copy
+                </Button>
+              )}
             </div>
-            {importMessage && (
+
+            {importPreview?.summary && (
+              <div className="import-preview" role="alertdialog" aria-label="Confirm import">
+                <p>
+                  This backup contains <strong>{importPreview.summary.days} days</strong>,{" "}
+                  <strong>{importPreview.summary.journalEntries} journal entries</strong>,{" "}
+                  {importPreview.summary.habits} habits, {importPreview.summary.goals} goals
+                  and {importPreview.summary.books} books
+                  {importPreview.migratedFrom === 1 ? " (old Cozy Planner format — it will be upgraded)" : ""}.
+                </p>
+                <p className="hint">
+                  Restoring replaces what's here now — but your current data is kept as a
+                  safety copy you can restore afterwards.
+                </p>
+                <div className="row">
+                  <Button
+                    onClick={() => {
+                      setMessage(confirmImport(importPreview).message);
+                      setImportPreview(null);
+                    }}
+                  >
+                    Restore this backup
+                  </Button>
+                  <Button variant="ghost" onClick={() => setImportPreview(null)}>
+                    Keep my current data
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {message && (
               <p className="hint" role="status" style={{ marginTop: 14, marginBottom: 0 }}>
-                {importMessage}
+                {message}
               </p>
             )}
+
+            <hr className="soft-hr" />
+            {resetStep === 0 && (
+              <Button variant="danger" onClick={() => setResetStep(1)}>
+                Start fresh…
+              </Button>
+            )}
+            {resetStep === 1 && (
+              <div className="import-preview danger-zone">
+                <p>
+                  <strong>Erase everything?</strong> All days, journal entries, habits,
+                  goals, books, money and plans on this device will be deleted.
+                  This cannot be undone.
+                </p>
+                <div className="row" style={{ flexWrap: "wrap" }}>
+                  <Button
+                    variant="ghost"
+                    onClick={() => { exportData(); setLastExport(todayKey); }}
+                  >
+                    ⬇️ Export a backup first
+                  </Button>
+                  <Button variant="danger" onClick={() => setResetStep(2)}>
+                    I understand, continue
+                  </Button>
+                  <Button variant="ghost" onClick={() => setResetStep(0)}>
+                    Keep everything
+                  </Button>
+                </div>
+              </div>
+            )}
+            {resetStep === 2 && (
+              <div className="import-preview danger-zone">
+                <p>Last chance — really erase Verve on this device and start over?</p>
+                <div className="row">
+                  <Button variant="danger" onClick={resetAll}>Yes, erase everything</Button>
+                  <Button variant="ghost" onClick={() => setResetStep(0)}>No, keep it</Button>
+                </div>
+              </div>
+            )}
+          </Card>
+        </Reveal>
+
+        <Reveal>
+          <Card>
+            <SectionHeading title="About Verve" />
+            <p className="hint" style={{ marginBottom: 0 }}>
+              Verve — grow at your own pace 🌿 A personal planner that changes with
+              your day. Your data is stored locally (format v2, key{" "}
+              <code>cozy-planner-v1</code>, kept from the original Cozy Planner so
+              nothing was ever lost in the redesign). Add Verve to your home screen
+              from the browser menu to use it like an app.
+            </p>
           </Card>
         </Reveal>
       </div>

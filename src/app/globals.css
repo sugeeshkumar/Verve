@@ -602,3 +602,32 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
   margin: 26px 0 4px; color: var(--muted);
 }
 .revisit { border-color: var(--warm); }
+
+/* ── Settings (Phase 6) ─────────────────────────────────────────────────── */
+.vibe { display: flex; flex-direction: column; text-align: left; padding: 0; overflow: hidden; }
+.vibe-scene { display: block; height: 74px; overflow: hidden; position: relative; }
+.vibe-scene .scene { height: 100%; }
+.vibe .vname { display: block; }
+.vibe .vhint { display: block; }
+.data-overview {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  gap: 12px; margin: 6px 0 18px;
+}
+.data-overview > div {
+  background: var(--chip); border: 1px solid var(--line); border-radius: 14px;
+  padding: 12px; display: flex; flex-direction: column; gap: 2px;
+}
+.data-overview strong { font-family: var(--serif); font-size: 19px; }
+.data-overview span { color: var(--muted); font-size: 12px; }
+.import-preview {
+  margin-top: 16px; background: var(--accent-soft); border: 1px solid var(--accent);
+  border-radius: 16px; padding: 16px 18px;
+}
+.import-preview p { margin-bottom: 10px; }
+.danger-zone { background: none; border-color: var(--warm); }
+.soft-hr { border: none; border-top: 1px solid var(--line); margin: 22px 0 16px; }
+.linkbtn {
+  background: none; border: none; padding: 0; cursor: pointer; font: inherit;
+  color: var(--accent); font-weight: 650; text-decoration: underline;
+}
+.iconbtn:disabled { opacity: .35; cursor: default; }
