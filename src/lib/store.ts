@@ -298,9 +298,11 @@ export function clearAllData() {
   } catch { /* ignore */ }
 }
 
-// ── dates (4am rollover) ─────────────────────────────────────────────────────
+// ── dates (midnight rollover) ─────────────────────────────────────────────────────
 export function plannerDate(now = new Date()): string {
-  return toKey(new Date(now.getTime() - 4 * 60 * 60 * 1000));
+  // Midnight rollover: Sugeesh sleeps by 11pm and does no late-night
+  // entries, so the planner day is simply the calendar day.
+  return toKey(now);
 }
 export function toKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

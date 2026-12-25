@@ -130,11 +130,10 @@ test("junk fields are dropped, good fields kept (defensive validation)", () => {
 
 // ── dates ────────────────────────────────────────────────────────────────────
 
-test("planner day rolls over at 4am, not midnight", () => {
-  assert.equal(plannerDate(new Date(2026, 11, 25, 3, 59)), "2026-12-24");
-  assert.equal(plannerDate(new Date(2026, 11, 25, 4, 0)), "2026-12-25");
-  assert.equal(plannerDate(new Date(2026, 11, 25, 23, 30)), "2026-12-25");
-  assert.equal(plannerDate(new Date(2027, 0, 1, 2, 0)), "2026-12-31");
+test("planner day rolls over at midnight", () => {
+  assert.equal(plannerDate(new Date(2026, 11, 25, 23, 59)), "2026-12-25");
+  assert.equal(plannerDate(new Date(2026, 11, 26, 0, 1)), "2026-12-26");
+  assert.equal(plannerDate(new Date(2026, 11, 26, 3, 30)), "2026-12-26");
 });
 
 test("addDays crosses month, year and leap boundaries", () => {
