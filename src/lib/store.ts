@@ -379,3 +379,57 @@ export function habitConsistency(
   }
   return count;
 }
+
+/** Phase D: heatmap intensity 0–4 for a day's habit completion. */
+export function heatLevel(done: number, total: number): number {
+  if (total <= 0 || done <= 0) return 0;
+  const ratio = done / total;
+  if (ratio >= 1) return 4;
+  if (ratio >= 0.66) return 3;
+  if (ratio >= 0.33) return 2;
+  return 1;
+}
+
+export interface LifeArea { label: string; icon: string; value: number; hint: string; }
+
+/** Phase D: life-balance areas from the last 30 days of existing data.
+ *  Values are 0–1; no new tracking burden, everything is derived. */
+export function lifeBalance(state: PlannerState, todayKey: string): LifeArea[] {
+  const keys = Array.from({ length: 30 }, (_, i) => addDays(todayKey, i - 29));
+  const days = keys.map((k) => state.days[k]).filter(Boolean);
+  const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+  const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+
+  const habitDone = days.reduce((s, d) => s + doneCount(state, d), 0);
+  const habitPossible = state.habits.length * 30;
+  const waterAvg = avg(days.map((d) => d.water));
+  const sleepAvg = avg(days.map((d) => d.sleepMinutes).filter((v): v is number => v != null));
+  const moodAvg = avg(days.map((d) => d.mood).filter((v): v is number => v != null));
+  const learnMins = state.skills.reduce(
+    (s, sk) => s + sk.sessions
+      .filter((x) => keys.includes(x.date))
+      .reduce((a, x) => a + x.minutes, 0), 0);
+  const journalDays = days.filter((d) => d.journal.trim()).length;
+  const monthPrefix = todayKey.slice(0, 7);
+  const monthIn = state.money.filter((m) => m.type === "in" && m.date.startsWith(monthPrefix))
+    .reduce((s, m) => s + m.amount, 0);
+  const monthSave = state.money.filter((m) => m.type === "save" && m.date.startsWith(monthPrefix))
+    .reduce((s, m) => s + m.amount, 0);
+
+  return [
+    { label: "Habits", icon: "🌿", value: clamp01(habitPossible ? habitDone / habitPossible : 0),
+      hint: `${habitDone}/${habitPossible} tended` },
+    { label: "Water", icon: "💧", value: clamp01(state.settings.waterGoal ? waterAvg / state.settings.waterGoal : 0),
+      hint: `${waterAvg.toFixed(1)} glasses/day` },
+    { label: "Sleep", icon: "🌙", value: clamp01(sleepAvg / 480),
+      hint: sleepAvg ? `${Math.floor(sleepAvg / 60)}h ${Math.round(sleepAvg % 60)}m avg` : "not tracked yet" },
+    { label: "Mood", icon: "🙂", value: clamp01(moodAvg / 5),
+      hint: moodAvg ? `${moodAvg.toFixed(1)}/5 avg` : "no check-ins yet" },
+    { label: "Learning", icon: "📚", value: clamp01(learnMins / 600),
+      hint: `${learnMins} min this month` },
+    { label: "Journal", icon: "🪶", value: clamp01(journalDays / 30),
+      hint: `${journalDays}/30 days` },
+    { label: "Saving", icon: "🌱", value: clamp01(monthIn > 0 ? monthSave / monthIn : monthSave > 0 ? 1 : 0),
+      hint: monthIn > 0 ? `${Math.round((monthSave / monthIn) * 100)}% of income` : "this month" },
+  ];
+}
