@@ -14,9 +14,10 @@ import { useRef, useState } from "react";
 import Scene from "@/components/Scene";
 import { usePlanner } from "@/components/planner/PlannerProvider";
 import {
-  Button, Card, MOODS, Pill, ProgressBar, Reveal,
+  Button, Card, MOODS, Pill, ProgressBar,
   SectionHeading, fmtDate, inr,
 } from "@/components/ui/primitives";
+import { useHomeMotion } from "./homeMotion";
 import {
   addDays, doneCount, emptyDay, fromKey, greetingForHour, levelFor,
   habitConsistency, nextPlanDate, plansForDay, streakFor, toKey, totalXp, uid,
@@ -27,6 +28,10 @@ import { GardenTree, HabitTiles, MoodCheckin, WaterGlass } from "@/components/pl
 export default function HomeView() {
   const { state, patch, patchDay, todayKey, hour, theme, lighting } = usePlanner();
   const [quickTitle, setQuickTitle] = useState("");
+  const [waterNonce, setWaterNonce] = useState(0);
+  const [bloomNonce, setBloomNonce] = useState(0);
+  const [popId, setPopId] = useState<string | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
   const heroRef = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({
@@ -86,7 +91,12 @@ export default function HomeView() {
     state.habits.map((h) => [h.id, habitConsistency(state, h.id, todayKey)])
   );
 
-  const toggleHabit = (id: string, habitXp: number) =>
+  const toggleHabit = (id: string, habitXp: number) => {
+    if (!day.doneHabits.includes(id)) {
+      setBloomNonce((n) => n + 1);
+      setPopId(id);
+      window.setTimeout(() => setPopId((cur) => (cur === id ? null : cur)), 950);
+    }
     patchDay(todayKey, (d) => {
       if (d.doneHabits.includes(id)) {
         d.doneHabits = d.doneHabits.filter((x) => x !== id);
@@ -96,18 +106,12 @@ export default function HomeView() {
         d.habitXp = { ...(d.habitXp ?? {}), [id]: habitXp };
       }
     });
+  };
 
-  const rise = (delay: number) =>
-    reduce
-      ? {}
-      : {
-          initial: { opacity: 0, y: 22 },
-          animate: { opacity: 1, y: 0 },
-          transition: { duration: 0.65, delay, ease: "easeOut" as const },
-        };
+  useHomeMotion(rootRef, { waterNonce, bloomNonce, xp });
 
   return (
-    <>
+    <div ref={rootRef} className="home-motion">
       {/* ── hero ─────────────────────────────────────────────────────── */}
       <motion.header
         ref={heroRef}
@@ -119,37 +123,48 @@ export default function HomeView() {
             <Scene key={`${theme}-${lighting}`} theme={theme} lighting={lighting} />
           </AnimatePresence>
         </motion.div>
+        <div className="home-drift" aria-hidden="true">
+          {[
+            { left: "8%", top: "22%" }, { left: "22%", top: "58%" },
+            { left: "46%", top: "16%" }, { left: "63%", top: "46%" },
+            { left: "80%", top: "24%" }, { left: "90%", top: "62%" },
+          ].map((pos, i) => (
+            <span key={i} className={lighting === "night" ? "firefly" : "leaf"} style={pos}>
+              {lighting === "night" ? "" : "🍃"}
+            </span>
+          ))}
+        </div>
         <motion.div className="hero-text" style={{ y: textY }}>
-          <motion.div className="date" {...rise(0.05)}>{fmtDate(todayKey)}</motion.div>
-          <motion.h1 {...rise(0.14)}>
+          <div className="date" data-home-hero>{fmtDate(todayKey)}</div>
+          <h1 data-home-hero>
             {greetingForHour(hour)}, {state.settings.name}
-          </motion.h1>
-          <motion.div className="sub" {...rise(0.24)}>
+          </h1>
+          <div className="sub" data-home-hero>
             {allDone
               ? "Every star is shining. All done ✨"
               : day.focus?.trim()
                 ? `Today's focus: ${day.focus}`
                 : "Grow at your own pace 🌿"}
-          </motion.div>
-          <motion.div className="hero-meta" {...rise(0.34)}>
+          </div>
+          <div className="hero-meta" data-home-hero>
             <Pill>🌿 {level.current.name} · {xp} XP</Pill>
             <Pill>🔥 {streak} day streak</Pill>
             <Pill>✅ {done}/{state.habits.length} habits</Pill>
-          </motion.div>
-          <motion.div {...rise(0.42)}>
+          </div>
+          <div data-home-hero>
             <ProgressBar value={level.progress} label="Progress to next level" />
             <div className="sub" style={{ fontSize: 13.5, marginTop: 7 }}>
               {level.next
                 ? `${level.next.xp - xp} XP to ${level.next.name}`
                 : "Highest level reached 🌳"}
             </div>
-          </motion.div>
+          </div>
         </motion.div>
       </motion.header>
 
       {/* ── important dates: dashboard shows them only on the day ─────── */}
       {todaysPlans.length > 0 && (
-        <Reveal>
+        <div data-home-reveal>
           <Card className="today-plan">
             <SectionHeading
               title="Today 🗓️"
@@ -165,11 +180,11 @@ export default function HomeView() {
               </div>
             ))}
           </Card>
-        </Reveal>
+        </div>
       )}
 
       {(upcoming || openTasks > 0 || nextMilestone) && (
-        <Reveal>
+        <div data-home-reveal>
           <Card className="coming-up">
             <div className="coming-up-row">
               <span className="coming-up-label">Coming up</span>
@@ -189,12 +204,12 @@ export default function HomeView() {
               <Link href="/today" className="coming-up-item">🪷 Breathe for a minute</Link>
             </div>
           </Card>
-        </Reveal>
+        </div>
       )}
 
       <div className="board">
       {/* ── quick to-do: capture sudden tasks before they slip away ───── */}
-      <Reveal className="board-cell span-4">
+      <div className="board-cell span-4" data-home-reveal>
         <Card className="quick-todo">
           <SectionHeading
             title="Quick to-do ✏️"
@@ -279,10 +294,10 @@ export default function HomeView() {
             )}
           </div>
         </Card>
-      </Reveal>
+      </div>
 
       {/* ── today's garden, tendable from Home ───────────────────────── */}
-      <Reveal className="board-cell span-8">
+      <div className="board-cell span-8" data-home-reveal>
         <Card>
           <SectionHeading
             title="Today in your garden"
@@ -295,6 +310,7 @@ export default function HomeView() {
             doneIds={day.doneHabits}
             consistency={consistency}
             onToggle={(h) => toggleHabit(h.id, h.xp)}
+            popId={popId}
           />
           <label className="small" htmlFor="home-focus">Daily focus</label>
           <input
@@ -305,10 +321,10 @@ export default function HomeView() {
             onChange={(e) => patchDay(todayKey, (d) => { d.focus = e.target.value; })}
           />
         </Card>
-      </Reveal>
+      </div>
 
       {/* ── water + check-in, interactive ────────────────────────────── */}
-        <Reveal className="board-cell span-6 pair">
+        <div className="board-cell span-6 pair" data-home-reveal>
           <Card>
             <SectionHeading
               title="Water"
@@ -317,13 +333,13 @@ export default function HomeView() {
             <WaterGlass
               water={day.water}
               goal={state.settings.waterGoal}
-              onAdd={() => patchDay(todayKey, (d) => { d.water = d.water + 1; })}
-              onRemove={() => patchDay(todayKey, (d) => { d.water = Math.max(0, d.water - 1); })}
+              onAdd={() => { setWaterNonce((n) => n + 1); patchDay(todayKey, (d) => { d.water = d.water + 1; }); }}
+              onRemove={() => { setWaterNonce((n) => n + 1); patchDay(todayKey, (d) => { d.water = Math.max(0, d.water - 1); }); }}
             />
           </Card>
-        </Reveal>
+        </div>
 
-        <Reveal className="board-cell span-6 pair">
+        <div className="board-cell span-6 pair" data-home-reveal>
           <Card>
             <SectionHeading
               title="Check in"
@@ -340,10 +356,10 @@ export default function HomeView() {
               onEnergy={(energy) => patchDay(todayKey, (d) => { d.energy = energy; })}
             />
           </Card>
-        </Reveal>
+        </div>
 
       {/* ── week strip ───────────────────────────────────────────────── */}
-      <Reveal className="board-cell span-12">
+      <div className="board-cell span-12" data-home-reveal>
         <Card>
           <SectionHeading
             title="This week"
@@ -374,11 +390,11 @@ export default function HomeView() {
             })}
           </div>
         </Card>
-      </Reveal>
+      </div>
 
       {/* ── growth / life / journal snapshots ────────────────────────── */}
       <div className="grid3 board-cell span-12">
-        <Reveal>
+        <div data-home-reveal>
           <Link href="/growth" className="card widget">
             <div className="widget-label">Growth</div>
             {activeGoal ? (
@@ -428,15 +444,15 @@ export default function HomeView() {
               </>
             )}
           </Link>
-        </Reveal>
-        <Reveal>
+        </div>
+        <div data-home-reveal>
           <Link href="/life" className="card widget">
             <div className="widget-label">Life · this month</div>
             <div className="widget-big">{inr(monthSaved)} <span style={{ fontSize: 15, color: "var(--muted)" }}>saved</span></div>
             <div className="widget-sub">{inr(monthOut)} spent so far this month</div>
           </Link>
-        </Reveal>
-        <Reveal>
+        </div>
+        <div data-home-reveal>
           <Link href="/journal" className="card widget">
             <div className="widget-label">From your journal</div>
             {latestJournal ? (
@@ -451,9 +467,9 @@ export default function HomeView() {
               </>
             )}
           </Link>
-        </Reveal>
+        </div>
       </div>
       </div>
-    </>
+    </div>
   );
 }
