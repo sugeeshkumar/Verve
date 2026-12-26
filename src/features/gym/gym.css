@@ -98,3 +98,45 @@
 @media (prefers-reduced-motion: reduce) {
   .gym-card { transition: none; transform: none; }
 }
+
+/* Muscle-map hero + reel dashboard elements */
+.gym-hero-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
+.gym-score { text-align: right; flex-shrink: 0; }
+.gym-score b { font-size: 40px; line-height: 1; color: #e8a04c; font-family: var(--serif); }
+.gym-score span { display: block; font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--gym-muted); margin-top: 3px; }
+.gym-alert {
+  margin: 8px 0 12px; background: rgba(224, 138, 76, .13);
+  border: 1px solid rgba(224, 138, 76, .38); border-radius: 12px;
+  padding: 10px 14px; font-size: 14px;
+}
+.gym-scene-tall { height: 460px; }
+@media (max-width: 560px) { .gym-scene-tall { height: 420px; } }
+.gym-scene-loading {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  color: var(--gym-muted); font-size: 14px; letter-spacing: .06em;
+}
+.gym-view-toggle { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
+.gym-view-toggle button {
+  border: 1px solid var(--gym-line); background: var(--gym-surface);
+  color: var(--gym-muted); border-radius: 999px; padding: 8px 22px;
+  font-weight: 700; font-size: 14px; cursor: pointer;
+}
+.gym-view-toggle button.sel { background: var(--gym-brass); color: #241a0d; border-color: transparent; }
+.gym-week { display: flex; gap: 6px; margin: 14px 0 4px; }
+.gym-week span {
+  flex: 1; text-align: center; font-size: 11px; line-height: 1.5;
+  padding: 8px 0; border-radius: 10px; background: var(--gym-surface);
+  border: 1px solid var(--gym-line); color: var(--gym-muted);
+}
+.gym-week span.done { background: rgba(224, 138, 76, .28); color: var(--gym-ink); border-color: rgba(224, 138, 76, .45); }
+.gym-quick { margin-top: 16px; }
+.gym-quick-label { display: block; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--gym-muted); margin-bottom: 8px; }
+.gym-quick-row { display: flex; gap: 8px; }
+.gym-quick-row input {
+  flex: 1; min-width: 0; border: 1px solid var(--gym-line); border-radius: 12px;
+  background: rgba(0, 0, 0, .28); color: var(--gym-ink);
+  padding: 13px 14px; font-size: 16px; font-family: var(--sans);
+}
+.gym-quick-row input::placeholder { color: rgba(242, 236, 221, .4); }
+.gym-quick .gym-note { color: var(--gym-muted); font-size: 13px; margin: 8px 2px 0; }
+.gym-credit { margin-top: 28px; font-size: 11px; line-height: 1.55; color: rgba(242, 236, 221, .45); }

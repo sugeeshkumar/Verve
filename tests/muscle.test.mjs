@@ -1,0 +1,92 @@
+// Muscle-map logic: quick-type parser, exercise→group inference,
+// weekly volume/glow/next, day score, and the model cell map.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  CELL_CODES, dayScore, glowFor, groupsForExercise, nextMuscle,
+  parseQuickLog, weekByBody, weeklySets,
+} from "../src/features/gym/muscles.ts";
+
+test("parseQuickLog parses reel-style entries", () => {
+  assert.deepEqual(parseQuickLog("leg press 150 x 12 x 3"), {
+    exercise: "Leg press", weightKg: 150, reps: 12, sets: 3,
+    groups: ["legs", "glutes"],
+  });
+  assert.deepEqual(parseQuickLog("bench 60x8x4"), {
+    exercise: "Bench", weightKg: 60, reps: 8, sets: 4,
+    groups: ["chest", "shoulders", "arms"],
+  });
+  assert.equal(parseQuickLog("squat 100kg x 5 x 5").weightKg, 100);
+  assert.equal(parseQuickLog("deadlift 220 lb x 3 x 2").weightKg, 99.8);
+  assert.equal(parseQuickLog("row 50 x 10").sets, 1);
+});
+
+test("parseQuickLog rejects junk", () => {
+  for (const bad of ["", "leg press", "150 x 12", "bench 0 x 8 x 4",
+    "bench 60 x 0 x 4", "bench 60 x 8 x 99", "bench sixty x 8"])
+    assert.equal(parseQuickLog(bad), null, bad);
+});
+
+test("exercise inference covers the split", () => {
+  assert.equal(groupsForExercise("Lat pulldown")[0], "back");
+  assert.equal(groupsForExercise("Shoulder press")[0], "shoulders");
+  assert.equal(groupsForExercise("Biceps curl")[0], "arms");
+  assert.equal(groupsForExercise("Romanian deadlift")[0], "glutes");
+  assert.equal(groupsForExercise("Calf raise")[0], "legs");
+  assert.equal(groupsForExercise("Plank")[0], "core");
+  assert.deepEqual(groupsForExercise("Underwater basket weaving"), []);
+});
+
+const session = (date, exercise, n) => ({
+  id: date + exercise, date, title: "Quick log",
+  entries: [{ exercise, sets: Array.from({ length: n }, () => ({ reps: 10, weightKg: 50, done: true })) }],
+});
+
+test("weekly sets: primary full, secondary half, other weeks excluded", () => {
+  // 2026-12-26 is a Saturday; week starts Mon 2026-12-21.
+  const sets = weeklySets([
+    session("2026-12-21", "Bench press", 4),
+    session("2026-12-26", "Leg press", 3),
+    session("2026-12-14", "Squat", 10), // previous week
+  ], "2026-12-26");
+  assert.equal(sets.chest, 4);
+  assert.equal(sets.shoulders, 2);
+  assert.equal(sets.legs, 3);
+  assert.equal(sets.glutes, 1.5);
+  assert.equal(sets.back, 0);
+});
+
+test("next muscle is the least trained; legs win ties (skip-legs guard)", () => {
+  const empty = weeklySets([], "2026-12-26");
+  assert.equal(nextMuscle(empty), "legs");
+  const sets = weeklySets([session("2026-12-26", "Squat", 6)], "2026-12-26");
+  assert.equal(nextMuscle(sets), "back");
+});
+
+test("glow saturates at 12 sets, dark at zero", () => {
+  const glow = glowFor({ chest: 12, back: 6, shoulders: 0, arms: 24, core: 3, glutes: 0, legs: 9 });
+  assert.equal(glow.chest, 1);
+  assert.equal(glow.back, 0.5);
+  assert.equal(glow.shoulders, 0);
+  assert.equal(glow.arms, 1);
+});
+
+test("week body-by-body labels trained days", () => {
+  const week = weekByBody([
+    session("2026-12-21", "Bench press", 4),
+    session("2026-12-24", "Leg press", 3),
+  ], "2026-12-26");
+  assert.deepEqual(week, ["chest", null, null, "legs", null, null, null]);
+});
+
+test("day score blends training, water, sleep, habits", () => {
+  assert.equal(dayScore({ setsToday: 12, water: 8, waterGoal: 8, sleepMinutes: 480, habitsDone: 6, habitsTotal: 6 }), 100);
+  assert.equal(dayScore({ setsToday: 0, water: 0, waterGoal: 8, sleepMinutes: null, habitsDone: 0, habitsTotal: 6 }), 0);
+  assert.equal(dayScore({ setsToday: 6, water: 4, waterGoal: 8, sleepMinutes: 240, habitsDone: 3, habitsTotal: 6 }), 50);
+});
+
+test("cell map covers all 512 palette cells with every group present", () => {
+  assert.equal(CELL_CODES.length, 512);
+  for (let code = 1; code <= 10; code++)
+    assert.ok(CELL_CODES.includes(code), `code ${code} present`);
+});

@@ -67,8 +67,9 @@ test("gym routes exist with their own shell; three is gym-only", () => {
   assert.match(read("../src/app/gym/layout.tsx"), /GymShell/);
   assert.match(read("../src/app/gym/layout.tsx"), /gym\.css/);
   assert.match(read("../src/features/gym/GymShell.tsx"), /← Verve/);
-  assert.match(read("../src/features/gym/GymDashboard.tsx"), /dynamic\(\(\) => import\("\.\/BarbellScene"\)/);
-  assert.match(read("../src/features/gym/BarbellScene.tsx"), /prefers-reduced-motion/);
+  assert.match(read("../src/features/gym/GymDashboard.tsx"), /dynamic\(\(\) => import\("\.\/MuscleScene"\)/);
+  assert.match(read("../src/features/gym/MuscleScene.tsx"), /prefers-reduced-motion/);
+  assert.match(read("../NOTICE.md"), /CC BY 4\.0/);
   // Home launcher is registry-driven
   assert.match(read("../src/features/home/HomeView.tsx"), /MODULES/);
   assert.match(read("../src/lib/modules.ts"), /href: "\/gym"/);
