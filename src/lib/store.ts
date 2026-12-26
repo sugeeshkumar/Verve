@@ -77,16 +77,60 @@ export interface Note {
 // ── Gym mini-app slice (Phase G1, additive) ─────────────────────────────────
 // Routines/sessions/body-weight/goals for the /gym experience. Empty for
 // all pre-Gym data; old backups import unchanged and gain an empty gym.
-export interface GymExercisePlan { id: string; name: string; sets: number; reps: number; }
-export interface GymRoutine { id: string; name: string; exercises: GymExercisePlan[]; }
+export interface GymExercisePlan {
+  id: string; name: string; sets: number;
+  reps: number; // 0 = blank (fill in as you train)
+  exerciseId?: string; // library catalogue id, when linked
+  note?: string;
+}
+export interface GymRoutine {
+  id: string; name: string; exercises: GymExercisePlan[];
+  focus?: string; seedKey?: string; // seedKey = idempotent plan seeding
+}
+export interface GymCustomExercise {
+  id: string; name: string;
+  primary: string; secondary: string[]; equipment: string; note?: string;
+}
 export interface GymSetLog { reps: number; weightKg: number; done: boolean; }
-export interface GymSessionEntry { exercise: string; sets: GymSetLog[]; }
+export interface GymSessionEntry {
+  exercise: string; sets: GymSetLog[];
+  exerciseId?: string; // G3: library catalogue id, when linked
+}
 export interface GymSession {
   id: string; date: string; // YYYY-MM-DD
   title: string; routineId?: string; entries: GymSessionEntry[];
+  durationMin?: number; // G3: logger sessions record how long they took
+}
+// G3: in-progress logger session. Lives in the gym slice so it survives
+// reload and rides along in export/import; finishing converts it into a
+// GymSession and clears it. Rest timer is timestamp-based (restEndsAt)
+// so backgrounding the tab doesn't drift it.
+export interface GymActiveEntry {
+  id: string; exercise: string;
+  exerciseId?: string; note?: string;
+  targetSets?: number; targetReps?: number; // 0/absent = blank
+  skipped?: boolean;
+  sets: GymSetLog[];
+}
+export interface GymActiveSession {
+  id: string; title: string; routineId?: string;
+  date: string; // YYYY-MM-DD the session started
+  startedAt: number; // epoch ms
+  entries: GymActiveEntry[];
+  restEndsAt?: number; // epoch ms, absent = no timer running
+  restTotalSeconds?: number;
 }
 export interface GymBodyWeight { id: string; date: string; kg: number; }
-export interface GymGoal { id: string; title: string; target: number; current: number; unit: string; }
+// G4: goal kinds. exercise/frequency/bodyweight progress is derived
+// from real logged data; manual keeps the original current/target.
+// Older goals have no kind and load as manual.
+export type GymGoalKind = "exercise" | "frequency" | "bodyweight" | "manual";
+export interface GymGoal {
+  id: string; title: string; target: number; current: number; unit: string;
+  kind?: GymGoalKind;
+  exerciseId?: string; exerciseName?: string; // kind=exercise
+  start?: number; // kind=bodyweight: kg when the goal was set (direction)
+}
 export interface GymSettings { units: "kg" | "lb"; restSeconds: number; }
 export interface GymState {
   routines: GymRoutine[];
@@ -94,10 +138,15 @@ export interface GymState {
   bodyWeight: GymBodyWeight[];
   goals: GymGoal[];
   settings: GymSettings;
+  customExercises: GymCustomExercise[]; // G2, additive
+  weekPlan: (string | null)[]; // G2: routineId per Mon..Sun, null = rest
+  rotationNextId?: string; // G2: next routine in rotation pointer
+  activeSession?: GymActiveSession; // G3: in-progress logger session
 }
 export const emptyGym = (): GymState => ({
   routines: [], sessions: [], bodyWeight: [], goals: [],
   settings: { units: "kg", restSeconds: 90 },
+  customExercises: [], weekPlan: [null, null, null, null, null, null, null],
 });
 
 export interface Settings {
@@ -326,12 +375,16 @@ export function validateAndMigrate(input: unknown): ValidationResult {
       if (isObj(r) && isStr(r.id) && isStr(r.name) && r.name.trim()) {
         gym.routines.push({
           id: r.id, name: r.name,
+          ...(isStr(r.focus) && r.focus ? { focus: r.focus } : {}),
+          ...(isStr(r.seedKey) && r.seedKey ? { seedKey: r.seedKey } : {}),
           exercises: (Array.isArray(r.exercises) ? r.exercises : [])
             .filter((e): e is Record<string, unknown> => isObj(e) && isStr(e.name) && (e.name as string).trim() !== "")
             .map((e) => ({
               id: isStr(e.id) ? e.id : uid(), name: e.name as string,
               sets: isNum(e.sets) ? Math.min(20, Math.max(1, Math.round(e.sets))) : 3,
-              reps: isNum(e.reps) ? Math.min(100, Math.max(1, Math.round(e.reps))) : 10,
+              reps: isNum(e.reps) ? Math.min(100, Math.max(0, Math.round(e.reps))) : 0,
+              ...(isStr(e.exerciseId) && e.exerciseId ? { exerciseId: e.exerciseId } : {}),
+              ...(isStr(e.note) && e.note ? { note: e.note } : {}),
             })),
         });
       }
@@ -342,10 +395,13 @@ export function validateAndMigrate(input: unknown): ValidationResult {
           id: ses.id, date: ses.date,
           title: isStr(ses.title) ? ses.title : "Workout",
           ...(isStr(ses.routineId) ? { routineId: ses.routineId } : {}),
+          ...(isNum(ses.durationMin) && ses.durationMin > 0
+            ? { durationMin: Math.min(1440, Math.round(ses.durationMin)) } : {}),
           entries: (Array.isArray(ses.entries) ? ses.entries : [])
             .filter((e): e is Record<string, unknown> => isObj(e) && isStr(e.exercise))
             .map((e) => ({
               exercise: e.exercise as string,
+              ...(isStr(e.exerciseId) && e.exerciseId ? { exerciseId: e.exerciseId } : {}),
               sets: (Array.isArray(e.sets) ? e.sets : [])
                 .filter((x): x is Record<string, unknown> => isObj(x))
                 .map((x) => ({
@@ -358,17 +414,84 @@ export function validateAndMigrate(input: unknown): ValidationResult {
       }
     }
     if (Array.isArray(g.bodyWeight)) for (const b of g.bodyWeight) {
-      if (isObj(b) && isStr(b.id) && isStr(b.date) && isNum(b.kg) && b.kg > 0)
-        gym.bodyWeight.push({ id: b.id, date: b.date, kg: Math.min(500, b.kg) });
-    }
-    if (Array.isArray(g.goals)) for (const gl of g.goals) {
-      if (isObj(gl) && isStr(gl.id) && isStr(gl.title) && gl.title.trim())
-        gym.goals.push({
-          id: gl.id, title: gl.title,
-          target: isNum(gl.target) ? gl.target : 0,
-          current: isNum(gl.current) ? gl.current : 0,
-          unit: isStr(gl.unit) ? gl.unit : "kg",
+      if (isObj(b) && isStr(b.id) && isStr(b.date)
+          && /^\d{4}-\d{2}-\d{2}$/.test(b.date) && isNum(b.kg) && b.kg > 0)
+        gym.bodyWeight.push({
+          id: b.id, date: b.date,
+          kg: Math.round(Math.min(500, b.kg) * 10) / 10,
         });
+    }
+    gym.bodyWeight.sort((a, b) => a.date.localeCompare(b.date));
+    if (Array.isArray(g.goals)) for (const gl of g.goals) {
+      if (isObj(gl) && isStr(gl.id) && isStr(gl.title) && gl.title.trim()) {
+        const kind = (["exercise", "frequency", "bodyweight", "manual"] as const)
+          .find((k) => k === gl.kind);
+        gym.goals.push({
+          id: gl.id, title: gl.title.slice(0, 120),
+          target: isNum(gl.target) ? Math.min(100000, Math.max(0, gl.target)) : 0,
+          current: isNum(gl.current) ? Math.min(100000, Math.max(0, gl.current)) : 0,
+          unit: isStr(gl.unit) ? gl.unit.slice(0, 16) : "kg",
+          ...(kind ? { kind } : {}),
+          ...(isStr(gl.exerciseId) && gl.exerciseId ? { exerciseId: gl.exerciseId } : {}),
+          ...(isStr(gl.exerciseName) && gl.exerciseName.trim()
+            ? { exerciseName: gl.exerciseName.slice(0, 120) } : {}),
+          ...(isNum(gl.start) && gl.start > 0
+            ? { start: Math.min(500, gl.start) } : {}),
+        });
+      }
+    }
+    if (Array.isArray(g.customExercises)) for (const c of g.customExercises) {
+      if (isObj(c) && isStr(c.id) && isStr(c.name) && c.name.trim() && isStr(c.primary))
+        gym.customExercises.push({
+          id: c.id, name: c.name, primary: c.primary,
+          secondary: (Array.isArray(c.secondary) ? c.secondary : [])
+            .filter((x): x is string => isStr(x)),
+          equipment: isStr(c.equipment) ? c.equipment : "",
+          ...(isStr(c.note) && c.note ? { note: c.note } : {}),
+        });
+    }
+    if (Array.isArray(g.weekPlan))
+      gym.weekPlan = Array.from({ length: 7 }, (_, i) => {
+        const v = (g.weekPlan as unknown[])[i];
+        return isStr(v) && gym.routines.some((r) => r.id === v) ? v : null;
+      });
+    if (isStr(g.rotationNextId) && gym.routines.some((r) => r.id === g.rotationNextId))
+      gym.rotationNextId = g.rotationNextId;
+    if (isObj(g.activeSession)) {
+      const a = g.activeSession;
+      const clampSet = (x: Record<string, unknown>): GymSetLog => ({
+        reps: isNum(x.reps) ? Math.min(1000, Math.max(0, Math.round(x.reps))) : 0,
+        weightKg: isNum(x.weightKg) ? Math.min(1000, Math.max(0, x.weightKg)) : 0,
+        done: x.done === true,
+      });
+      if (isStr(a.id) && isStr(a.date) && /^\d{4}-\d{2}-\d{2}$/.test(a.date)
+          && isNum(a.startedAt) && a.startedAt > 0) {
+        gym.activeSession = {
+          id: a.id,
+          title: isStr(a.title) && a.title.trim() ? a.title : "Workout",
+          ...(isStr(a.routineId) ? { routineId: a.routineId } : {}),
+          date: a.date,
+          startedAt: a.startedAt,
+          entries: (Array.isArray(a.entries) ? a.entries : [])
+            .filter((e): e is Record<string, unknown> =>
+              isObj(e) && isStr(e.exercise) && (e.exercise as string).trim() !== "")
+            .map((e) => ({
+              id: isStr(e.id) ? e.id : uid(),
+              exercise: e.exercise as string,
+              ...(isStr(e.exerciseId) && e.exerciseId ? { exerciseId: e.exerciseId } : {}),
+              ...(isStr(e.note) && e.note ? { note: e.note } : {}),
+              ...(isNum(e.targetSets) ? { targetSets: Math.min(20, Math.max(1, Math.round(e.targetSets))) } : {}),
+              ...(isNum(e.targetReps) ? { targetReps: Math.min(100, Math.max(0, Math.round(e.targetReps))) } : {}),
+              ...(e.skipped === true ? { skipped: true } : {}),
+              sets: (Array.isArray(e.sets) ? e.sets : [])
+                .filter((x): x is Record<string, unknown> => isObj(x))
+                .map(clampSet),
+            })),
+          ...(isNum(a.restEndsAt) && a.restEndsAt > 0 ? { restEndsAt: a.restEndsAt } : {}),
+          ...(isNum(a.restTotalSeconds) && a.restTotalSeconds > 0
+            ? { restTotalSeconds: Math.min(3600, Math.round(a.restTotalSeconds)) } : {}),
+        };
+      }
     }
     if (isObj(g.settings)) {
       gym.settings = {

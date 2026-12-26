@@ -6,7 +6,8 @@
 // skinned mesh; each structure owns a palette UV cell (u = cell/512).
 // CELL_CODES maps cell → training group / layer for the glow shader.
 
-import type { GymSession } from "@/lib/store";
+import type { GymCustomExercise, GymSession, GymSessionEntry } from "@/lib/store";
+import { matchLibraryExercise } from "./library.ts";
 
 export const MUSCLE_GROUPS = [
   "chest", "back", "shoulders", "arms", "core", "glutes", "legs",
@@ -37,7 +38,16 @@ const RULES: [RegExp, MuscleGroup[]][] = [
   [/adductor|abductor/, ["legs", "glutes"]],
 ];
 
-export function groupsForExercise(name: string): MuscleGroup[] {
+const isGroup = (g: string): g is MuscleGroup =>
+  (MUSCLE_GROUPS as readonly string[]).includes(g);
+
+/** Library catalogue/custom match first, keyword rules as fallback. */
+export function groupsForExercise(
+  name: string, customs: GymCustomExercise[] = []
+): MuscleGroup[] {
+  const hit = matchLibraryExercise(name, customs);
+  if (hit)
+    return [hit.primary, ...hit.secondary].filter(isGroup);
   const n = name.toLowerCase();
   for (const [re, groups] of RULES) if (re.test(n)) return groups;
   return [];
@@ -88,7 +98,7 @@ export function addDaysKey(dateKey: string, n: number): string {
 /** Done sets per muscle group in the week containing todayKey.
  *  Primary group counts 1/set, secondaries 0.5/set. */
 export function weeklySets(
-  sessions: GymSession[], todayKey: string
+  sessions: GymSession[], todayKey: string, customs: GymCustomExercise[] = []
 ): Record<MuscleGroup, number> {
   const start = weekStartKey(todayKey);
   const end = addDaysKey(start, 7);
@@ -96,7 +106,7 @@ export function weeklySets(
   for (const s of sessions) {
     if (s.date < start || s.date >= end) continue;
     for (const e of s.entries) {
-      const groups = groupsForExercise(e.exercise);
+      const groups = groupsForExercise(e.exercise, customs);
       const done = e.sets.filter((x) => x.done).length;
       groups.forEach((g, i) => { out[g] += done * (i === 0 ? 1 : 0.5); });
     }
@@ -120,7 +130,7 @@ export function nextMuscle(sets: Record<MuscleGroup, number>): MuscleGroup {
 
 /** Dominant trained group per day Mon..Sun of this week (null = none). */
 export function weekByBody(
-  sessions: GymSession[], todayKey: string
+  sessions: GymSession[], todayKey: string, customs: GymCustomExercise[] = []
 ): (MuscleGroup | null)[] {
   const start = weekStartKey(todayKey);
   return Array.from({ length: 7 }, (_, i) => {
@@ -128,7 +138,7 @@ export function weekByBody(
     const counts = new Map<MuscleGroup, number>();
     for (const s of sessions.filter((x) => x.date === day))
       for (const e of s.entries) {
-        const [primary] = groupsForExercise(e.exercise);
+        const [primary] = groupsForExercise(e.exercise, customs);
         if (primary)
           counts.set(primary, (counts.get(primary) ?? 0) + e.sets.filter((x) => x.done).length);
       }
@@ -156,4 +166,86 @@ export function setsOnDay(sessions: GymSession[], dateKey: string): number {
   return sessions
     .filter((s) => s.date === dateKey)
     .reduce((n, s) => n + s.entries.reduce((m, e) => m + e.sets.filter((x) => x.done).length, 0), 0);
+}
+
+// ── log removal / restore (undo + delete) ────────────────────────────
+
+export interface RemovedEntry {
+  session: GymSession; // snapshot of the session the entry came from
+  entry: GymSessionEntry;
+  entryIndex: number;
+}
+
+const cloneEntry = (e: GymSessionEntry): GymSessionEntry => ({
+  exercise: e.exercise,
+  ...(e.exerciseId ? { exerciseId: e.exerciseId } : {}),
+  sets: e.sets.map((s) => ({ ...s })),
+});
+
+const sameEntry = (a: GymSessionEntry, b: GymSessionEntry) =>
+  a.exercise === b.exercise &&
+  a.sets.length === b.sets.length &&
+  a.sets.every((s, i) =>
+    s.reps === b.sets[i].reps && s.weightKg === b.sets[i].weightKg && s.done === b.sets[i].done);
+
+/** Remove the entry at entryIndex from a session; drops the session if
+ *  it becomes empty. Returns the removed snapshot for undo/restore. */
+export function removeEntryAt(
+  sessions: GymSession[], sessionId: string, entryIndex: number
+): { sessions: GymSession[]; removed: RemovedEntry | null } {
+  const session = sessions.find((s) => s.id === sessionId);
+  if (!session || entryIndex < 0 || entryIndex >= session.entries.length)
+    return { sessions, removed: null };
+  const removed: RemovedEntry = {
+    session: { ...session, entries: session.entries.map(cloneEntry) },
+    entry: cloneEntry(session.entries[entryIndex]),
+    entryIndex,
+  };
+  const next = sessions
+    .map((s) => s.id !== sessionId ? s
+      : { ...s, entries: s.entries.filter((_, i) => i !== entryIndex) })
+    .filter((s) => s.entries.length > 0);
+  return { sessions: next, removed };
+}
+
+/** Remove the most recent entry matching `entry` in a session (undo of
+ *  a quick log, robust to other entries being deleted in between). */
+export function removeMatchingEntry(
+  sessions: GymSession[], sessionId: string, entry: GymSessionEntry
+): { sessions: GymSession[]; removed: RemovedEntry | null } {
+  const session = sessions.find((s) => s.id === sessionId);
+  if (!session) return { sessions, removed: null };
+  for (let i = session.entries.length - 1; i >= 0; i--)
+    if (sameEntry(session.entries[i], entry))
+      return removeEntryAt(sessions, sessionId, i);
+  return { sessions, removed: null };
+}
+
+/** Put a removed entry back at its original position, recreating the
+ *  session if it was dropped when it became empty. */
+export function restoreEntry(
+  sessions: GymSession[], removed: RemovedEntry
+): GymSession[] {
+  const existing = sessions.find((s) => s.id === removed.session.id);
+  if (!existing)
+    return [...sessions, { ...removed.session, entries: [cloneEntry(removed.entry)] }];
+  return sessions.map((s) => {
+    if (s.id !== removed.session.id) return s;
+    const entries = [...s.entries];
+    entries.splice(Math.min(removed.entryIndex, entries.length), 0, cloneEntry(removed.entry));
+    return { ...s, entries };
+  });
+}
+
+/** "60 kg × 8 × 4" when uniform, else a compact summary. */
+export function entrySummary(entry: GymSessionEntry): string {
+  const done = entry.sets;
+  if (done.length === 0) return "no sets";
+  const uniform = done.every((s) => s.reps === done[0].reps && s.weightKg === done[0].weightKg);
+  if (uniform) {
+    const w = done[0].weightKg > 0 ? `${done[0].weightKg} kg × ` : "";
+    return `${w}${done[0].reps} × ${done.length}`;
+  }
+  const top = Math.max(...done.map((s) => s.weightKg));
+  return top > 0 ? `${done.length} sets · top ${top} kg` : `${done.length} sets`;
 }

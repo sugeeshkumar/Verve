@@ -8,14 +8,19 @@
 // fitness-planner reel experience. Honest empty states throughout.
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
 import { usePlanner } from "@/components/planner/PlannerProvider";
-import { uid } from "@/lib/store";
+import { uid, type GymSessionEntry } from "@/lib/store";
 import {
-  GROUP_LABEL, dayScore, glowFor, nextMuscle, parseQuickLog, setsOnDay,
-  weekByBody, weeklySets, type MuscleGroup,
+  GROUP_LABEL, dayScore, entrySummary, glowFor, groupsForExercise, nextMuscle, parseQuickLog,
+  removeEntryAt, removeMatchingEntry, restoreEntry, setsOnDay,
+  weekByBody, weeklySets, type MuscleGroup, type RemovedEntry,
 } from "./muscles";
+import { nextInRotation, routineForWeekday, seedSugeeshPlan } from "./library";
+import { startFreestyleSession, startSessionFromRoutine } from "./session";
 
 const MuscleScene = dynamic(() => import("./MuscleScene"), {
   ssr: false,
@@ -26,14 +31,9 @@ const MuscleScene = dynamic(() => import("./MuscleScene"), {
   ),
 });
 
-const STARTERS = [
-  { name: "Push", exercises: ["Bench press", "Incline dumbbell press", "Shoulder press", "Triceps pushdown"] },
-  { name: "Pull", exercises: ["Deadlift", "Lat pulldown", "Barbell row", "Biceps curl"] },
-  { name: "Legs", exercises: ["Squat", "Romanian deadlift", "Leg press", "Calf raise"] },
-];
-
 export default function GymDashboard() {
   const { state, patch, todayKey } = usePlanner();
+  const router = useRouter();
   const rootRef = useRef<HTMLDivElement>(null);
   const gym = state.gym;
 
@@ -58,10 +58,10 @@ export default function GymDashboard() {
   const lastSession = [...gym.sessions].sort((a, b) => b.date.localeCompare(a.date))[0];
   const latestWeight = [...gym.bodyWeight].sort((a, b) => b.date.localeCompare(a.date))[0];
 
-  const sets = useMemo(() => weeklySets(gym.sessions, todayKey), [gym.sessions, todayKey]);
+  const sets = useMemo(() => weeklySets(gym.sessions, todayKey, gym.customExercises), [gym.sessions, todayKey]);
   const glow = useMemo(() => glowFor(sets), [sets]);
   const next = nextMuscle(sets);
-  const week = useMemo(() => weekByBody(gym.sessions, todayKey), [gym.sessions, todayKey]);
+  const week = useMemo(() => weekByBody(gym.sessions, todayKey, gym.customExercises), [gym.sessions, todayKey]);
   const today = state.days[todayKey];
   const score = dayScore({
     setsToday: setsOnDay(gym.sessions, todayKey),
@@ -74,45 +74,113 @@ export default function GymDashboard() {
   const [quick, setQuick] = useState("");
   const [quickMsg, setQuickMsg] = useState<string | null>(null);
   const [pulse, setPulse] = useState<{ group: MuscleGroup; nonce: number } | null>(null);
+  // Last log/delete, for the Undo affordance next to the message.
+  const [undo, setUndo] = useState<
+    | { kind: "logged"; sessionId: string; entry: GymSessionEntry }
+    | { kind: "deleted"; removed: RemovedEntry }
+    | null
+  >(null);
 
   const submitQuick = (e: React.FormEvent) => {
     e.preventDefault();
     const parsed = parseQuickLog(quick);
     if (!parsed) {
       setQuickMsg("Try: leg press 150 x 12 x 3 — exercise, weight × reps × sets.");
+      setUndo(null);
       return;
     }
+    const existing = gym.sessions.find((x) => x.date === todayKey && x.title === "Quick log");
+    const sessionId = existing?.id ?? uid();
+    const entry: GymSessionEntry = {
+      exercise: parsed.exercise,
+      sets: Array.from({ length: parsed.sets }, () => ({
+        reps: parsed.reps, weightKg: parsed.weightKg, done: true,
+      })),
+    };
     patch((s) => {
-      let session = s.gym.sessions.find((x) => x.date === todayKey && x.title === "Quick log");
+      let session = s.gym.sessions.find((x) => x.id === sessionId);
       if (!session) {
-        session = { id: uid(), date: todayKey, title: "Quick log", entries: [] };
+        session = { id: sessionId, date: todayKey, title: "Quick log", entries: [] };
         s.gym.sessions.push(session);
       }
-      session.entries.push({
-        exercise: parsed.exercise,
-        sets: Array.from({ length: parsed.sets }, () => ({
-          reps: parsed.reps, weightKg: parsed.weightKg, done: true,
-        })),
-      });
+      session.entries.push(entry);
       return s;
     });
     setQuick("");
-    const primary = parsed.groups[0];
+    setUndo({ kind: "logged", sessionId, entry });
+    const primary = groupsForExercise(parsed.exercise, gym.customExercises)[0] ?? parsed.groups[0];
     setQuickMsg(primary
-      ? `Logged — ${GROUP_LABEL[primary].toLowerCase()} lit. There they are.`
-      : "Logged. (No muscle group matched that exercise name yet.)");
+      ? `Logged ${parsed.exercise} ${entrySummary(entry)} — ${GROUP_LABEL[primary].toLowerCase()} lit.`
+      : `Logged ${parsed.exercise} ${entrySummary(entry)}. (No muscle group matched that name yet.)`);
     if (primary) setPulse({ group: primary, nonce: Date.now() });
   };
 
-  const addStarters = () =>
+  const deleteEntry = (sessionId: string, entryIndex: number) => {
+    const { removed } = removeEntryAt(gym.sessions, sessionId, entryIndex);
+    if (!removed) return;
     patch((s) => {
-      s.gym.routines = STARTERS.map((r) => ({
-        id: uid(),
-        name: r.name,
-        exercises: r.exercises.map((name) => ({ id: uid(), name, sets: 3, reps: 10 })),
-      }));
+      s.gym.sessions = removeEntryAt(s.gym.sessions, sessionId, entryIndex).sessions;
       return s;
     });
+    setUndo({ kind: "deleted", removed });
+    setQuickMsg(`Deleted ${removed.entry.exercise} ${entrySummary(removed.entry)}.`);
+  };
+
+  const doUndo = () => {
+    if (!undo) return;
+    if (undo.kind === "logged") {
+      patch((s) => {
+        s.gym.sessions = removeMatchingEntry(s.gym.sessions, undo.sessionId, undo.entry).sessions;
+        return s;
+      });
+      setQuickMsg(`Removed ${undo.entry.exercise} ${entrySummary(undo.entry)}.`);
+    } else {
+      patch((s) => {
+        s.gym.sessions = restoreEntry(s.gym.sessions, undo.removed);
+        return s;
+      });
+      setQuickMsg(`Restored ${undo.removed.entry.exercise} ${entrySummary(undo.removed.entry)}.`);
+    }
+    setUndo(null);
+  };
+
+  useEffect(() => {
+    try {
+      const lit = sessionStorage.getItem("verve-gym-lit");
+      if (lit) {
+        sessionStorage.removeItem("verve-gym-lit");
+        setPulse({ group: lit as MuscleGroup, nonce: Date.now() });
+      }
+    } catch { /* ignore */ }
+  }, []);
+
+  const startRoutine = (routineId: string) => {
+    if (gym.activeSession) { router.push("/gym/session"); return; }
+    patch((s) => {
+      const r = s.gym.routines.find((x) => x.id === routineId);
+      if (r) startSessionFromRoutine(s.gym, r, todayKey, Date.now(), uid);
+      return s;
+    });
+    router.push("/gym/session");
+  };
+  const startFreestyle = () => {
+    if (!gym.activeSession)
+      patch((s) => { startFreestyleSession(s.gym, todayKey, Date.now(), uid); return s; });
+    router.push("/gym/session");
+  };
+
+  const todaysEntries = gym.sessions
+    .filter((s) => s.date === todayKey)
+    .flatMap((s) => s.entries.map((entry, entryIndex) => ({
+      sessionId: s.id, sessionTitle: s.title, entry, entryIndex,
+    })));
+
+  const addMyPlan = () =>
+    patch((s) => { seedSugeeshPlan(s.gym, uid); return s; });
+
+  const weekday = (new Date(todayKey + "T12:00:00").getDay() + 6) % 7;
+  const todaysRoutine = routineForWeekday(gym, weekday) ?? nextInRotation(gym);
+  const routineIsAssigned = Boolean(routineForWeekday(gym, weekday));
 
   return (
     <div ref={rootRef}>
@@ -141,12 +209,82 @@ export default function GymDashboard() {
       </div>
 
       <div className="gym-week" data-gym-reveal aria-label="This week, body by body">
-        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d, i) => (
-          <span key={d} className={week[i] ? "done" : ""}>
-            {d}<br />{week[i] ? GROUP_LABEL[week[i] as MuscleGroup] : "—"}
-          </span>
-        ))}
+        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d, i) => {
+          const planned = routineForWeekday(gym, i);
+          return (
+            <span key={d} className={week[i] ? "done" : planned ? "planned" : ""}>
+              {d}<br />
+              {week[i]
+                ? GROUP_LABEL[week[i] as MuscleGroup]
+                : planned
+                  ? planned.name.replace(/^Day \d+ · /, "")
+                  : "Rest"}
+            </span>
+          );
+        })}
       </div>
+
+      {todaysRoutine && (
+        <section className="gym-today-routine" data-gym-reveal aria-label="Today's routine">
+          <div className="gym-section-head">
+            <div>
+              <small>{routineIsAssigned ? "Today" : "Next in rotation"}</small>
+              <h2>{todaysRoutine.name}{todaysRoutine.focus ? ` — ${todaysRoutine.focus}` : ""}</h2>
+            </div>
+            <Link className="gym-btn ghost" href="/gym/plan">Plan</Link>
+          </div>
+          <ol>
+            {todaysRoutine.exercises.map((e) => {
+              const doneToday = todaysEntries.some(
+                (t) => t.entry.exercise.toLowerCase() === e.name.toLowerCase());
+              return (
+                <li key={e.id} className={doneToday ? "done" : ""}>
+                  <span aria-hidden="true">{doneToday ? "✓" : "○"}</span>
+                  <span className="gym-plan-main">
+                    {e.name}
+                    {e.note && <span className="gym-note gym-block">{e.note}</span>}
+                  </span>
+                  <span className="gym-note">{e.sets} sets{e.reps ? ` × ${e.reps}` : ""}</span>
+                  <button
+                    type="button"
+                    className="gym-undo"
+                    aria-label={`Quick-log ${e.name}`}
+                    onClick={() => {
+                      setQuick(`${e.name} `);
+                      document.getElementById("gym-quick-input")?.focus();
+                    }}
+                  >
+                    Log
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+          <button
+            className="gym-btn gym-start-btn"
+            onClick={() => startRoutine(todaysRoutine.id)}
+          >
+            {gym.activeSession
+              ? `Resume workout · ${gym.activeSession.title}`
+              : `▶ Start ${todaysRoutine.name}`}
+          </button>
+          <p className="gym-note">
+            Guided sets with last-time weights and a rest timer — or tap Log
+            on an exercise to quick-type it instead.
+          </p>
+        </section>
+      )}
+
+      {gym.activeSession && !todaysRoutine && (
+        <button className="gym-btn gym-start-btn" data-gym-reveal onClick={() => router.push("/gym/session")}>
+          Resume workout · {gym.activeSession.title}
+        </button>
+      )}
+      {!gym.activeSession && (
+        <button className="gym-btn ghost gym-start-btn" data-gym-reveal onClick={startFreestyle}>
+          Start freestyle workout
+        </button>
+      )}
 
       <form className="gym-quick" data-gym-reveal onSubmit={submitQuick}>
         <label className="gym-quick-label" htmlFor="gym-quick-input">Type what you did</label>
@@ -161,8 +299,42 @@ export default function GymDashboard() {
           />
           <button className="gym-btn" type="submit">Log</button>
         </div>
-        {quickMsg && <p className="gym-note" role="status">{quickMsg}</p>}
+        {quickMsg && (
+          <p className="gym-note gym-quick-msg" role="status">
+            <span>{quickMsg}</span>
+            {undo && (
+              <button type="button" className="gym-undo" onClick={doUndo}>Undo</button>
+            )}
+          </p>
+        )}
       </form>
+
+      {todaysEntries.length > 0 && (
+        <section className="gym-today-log" data-gym-reveal aria-label="Today's log">
+          <h2>Today&rsquo;s log</h2>
+          <ul>
+            {todaysEntries.map(({ sessionId, sessionTitle, entry, entryIndex }) => (
+              <li key={`${sessionId}-${entryIndex}`}>
+                <div>
+                  <strong>{entry.exercise}</strong>
+                  <span className="gym-note">
+                    {entrySummary(entry)}
+                    {sessionTitle !== "Quick log" ? ` · ${sessionTitle}` : ""}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="gym-delete"
+                  aria-label={`Delete ${entry.exercise} ${entrySummary(entry)}`}
+                  onClick={() => deleteEntry(sessionId, entryIndex)}
+                >
+                  ✕
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="gym-grid">
         <div className="gym-card" data-gym-reveal>
@@ -190,7 +362,8 @@ export default function GymDashboard() {
           <small>Body weight</small>
           <div className="gym-big">{latestWeight ? `${latestWeight.kg} kg` : "—"}</div>
           <div className="gym-note">
-            {latestWeight ? `Logged ${latestWeight.date}` : "Not logged yet — tracking arrives with Progress."}
+            {latestWeight ? `Logged ${latestWeight.date} · ` : "Not logged yet · "}
+            <Link href="/gym/progress">Progress</Link>
           </div>
         </div>
       </div>
@@ -200,12 +373,12 @@ export default function GymDashboard() {
         {gym.routines.length === 0 ? (
           <div className="gym-empty">
             <p style={{ marginTop: 0 }}>
-              Start with a classic Push / Pull / Legs split, then make it yours.
-              Quick-type logging works above; the full session logger arrives
-              in the next phase.
+              Load your 6-day plan — Push 1 · Pull 1 · Leg · Push 2 · Pull 2 ·
+              Push 3 — or build routines in Plan. Quick-type logging works
+              above either way.
             </p>
-            <button className="gym-btn" onClick={addStarters}>
-              Add Push / Pull / Legs starters
+            <button className="gym-btn" onClick={addMyPlan}>
+              Add my 6-day plan
             </button>
           </div>
         ) : (
@@ -213,11 +386,17 @@ export default function GymDashboard() {
             <div className="gym-routine" key={r.id}>
               <div>
                 <strong>{r.name}</strong>
+                {r.focus && <span className="gym-note"> · {r.focus}</span>}
                 <div className="gym-note">
-                  {r.exercises.map((e) => `${e.name} ${e.sets}×${e.reps}`).join(" · ")}
+                  {r.exercises.map((e) => e.name).join(" · ")}
                 </div>
               </div>
-              <span aria-hidden="true">🏋️</span>
+              <span className="gym-routine-actions">
+                <button className="gym-undo" onClick={() => startRoutine(r.id)}>
+                  {gym.activeSession ? "Resume" : "▶ Start"}
+                </button>
+                <Link className="gym-undo" href="/gym/plan">Edit</Link>
+              </span>
             </div>
           ))
         )}

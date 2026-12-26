@@ -1,5 +1,4 @@
-import GymPlaceholder from "@/features/gym/GymPlaceholder";
+import GymProgress from "@/features/gym/GymProgress";
 export default function Page() {
-  return <GymPlaceholder title="Progress" phase="Phase G4"
-    blurb="Strength charts, personal records, body-weight tracking and fitness goals land here, fed by your real logged sessions." />;
+  return <GymProgress />;
 }
