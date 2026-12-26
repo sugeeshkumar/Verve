@@ -26,7 +26,7 @@ test("notes: old data loads empty, notes round-trip, junk dropped", () => {
 });
 
 test("notebook replaces journal page; day notes edit the day record", () => {
-  const page = readFileSync(new URL("../src/app/journal/page.tsx", import.meta.url), "utf8");
+  const page = readFileSync(new URL("../src/app/(hub)/journal/page.tsx", import.meta.url), "utf8");
   const view = readFileSync(
     new URL("../src/features/journal/NotebookView.tsx", import.meta.url), "utf8");
   const shell = readFileSync(

@@ -24,6 +24,7 @@ import {
   habitConsistency, nextPlanDate, plansForDay, streakFor, toKey, totalXp, uid,
 } from "@/lib/store";
 import { spineFor } from "@/lib/books";
+import { MODULES } from "@/lib/modules";
 import { GardenTree, HabitTiles, MoodCheckin, WaterGlass } from "@/components/planner/widgets";
 
 export default function HomeView() {
@@ -164,6 +165,21 @@ export default function HomeView() {
       </motion.header>
 
       <div data-home-reveal><QuickUpdate /></div>
+
+      {/* ── mini-app launcher (Personal OS): registry-driven entries ── */}
+      {MODULES.filter((m) => m.enabled).map((m) => (
+        <div data-home-reveal key={m.id}>
+          <Link href={m.href} className={`module-entry module-${m.id}`}
+            aria-label={`Open ${m.title} — ${m.tagline}`}>
+            <span className="module-entry-icon" aria-hidden="true">{m.icon}</span>
+            <span className="module-entry-text">
+              <strong>{m.title} · {m.tagline}</strong>
+              <small>{m.summary(state)}</small>
+            </span>
+            <span className="module-entry-arrow" aria-hidden="true">→</span>
+          </Link>
+        </div>
+      ))}
 
       {/* ── important dates: dashboard shows them only on the day ─────── */}
       {todaysPlans.length > 0 && (

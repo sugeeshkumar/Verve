@@ -1271,3 +1271,19 @@ a.coming-up-item:hover { text-decoration: underline; }
 @media (max-width: 640px) {
   .quick-row { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 }
+
+/* Mini-app launcher entries on Home (Personal OS). Each module gets a
+   hint of its own identity; Gym = botanical iron (forest/brass). */
+.module-entry { display: flex; align-items: center; gap: 14px; text-decoration: none;
+  border-radius: var(--radius); padding: 16px 18px; margin-top: 14px;
+  box-shadow: var(--shadow); transition: transform .3s ease, box-shadow .3s ease; }
+.module-entry:hover { transform: translateY(-2px); box-shadow: var(--shadow-lift); }
+.module-entry-icon { font-size: 30px; flex: none; }
+.module-entry-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.module-entry-text strong { font-family: var(--serif); font-size: 19px; }
+.module-entry-text small { opacity: .75; font-size: 13px; }
+.module-entry-arrow { font-size: 20px; flex: none; }
+.module-gym { background: linear-gradient(150deg, #16241a, #243326 60%, #2a2118); color: #f2ecdd;
+  border: 1px solid rgba(214, 178, 106, .45); }
+.module-gym .module-entry-arrow { color: #d6b26a; }
+@media (prefers-reduced-motion: reduce) { .module-entry { transition: none; } }
