@@ -74,6 +74,32 @@ export interface Note {
   createdAt: string; updatedAt: string; // ISO timestamps
   date?: string; // optional day-note link YYYY-MM-DD
 }
+// ── Gym mini-app slice (Phase G1, additive) ─────────────────────────────────
+// Routines/sessions/body-weight/goals for the /gym experience. Empty for
+// all pre-Gym data; old backups import unchanged and gain an empty gym.
+export interface GymExercisePlan { id: string; name: string; sets: number; reps: number; }
+export interface GymRoutine { id: string; name: string; exercises: GymExercisePlan[]; }
+export interface GymSetLog { reps: number; weightKg: number; done: boolean; }
+export interface GymSessionEntry { exercise: string; sets: GymSetLog[]; }
+export interface GymSession {
+  id: string; date: string; // YYYY-MM-DD
+  title: string; routineId?: string; entries: GymSessionEntry[];
+}
+export interface GymBodyWeight { id: string; date: string; kg: number; }
+export interface GymGoal { id: string; title: string; target: number; current: number; unit: string; }
+export interface GymSettings { units: "kg" | "lb"; restSeconds: number; }
+export interface GymState {
+  routines: GymRoutine[];
+  sessions: GymSession[];
+  bodyWeight: GymBodyWeight[];
+  goals: GymGoal[];
+  settings: GymSettings;
+}
+export const emptyGym = (): GymState => ({
+  routines: [], sessions: [], bodyWeight: [], goals: [],
+  settings: { units: "kg", restSeconds: 90 },
+});
+
 export interface Settings {
   name: string;
   themeMode: "auto" | "fixed";
@@ -95,6 +121,7 @@ export interface PlannerState {
   quickTasks: QuickTask[]; // v2, additive — older data loads with []
   events: CalEvent[]; // Calendar phase, additive — older data loads with []
   notes: Note[]; // Notebook phase, additive — older data loads with []
+  gym: GymState; // Gym mini-app (G1), additive — older data loads empty
 }
 
 export const STORAGE_KEY = "cozy-planner-v1";
@@ -119,7 +146,7 @@ export const defaultState = (): PlannerState => ({
     { id: uid(), name: "Tidy one small thing", icon: "🧺", xp: 5 },
     { id: uid(), name: "No phone before bed", icon: "🌙", xp: 10 },
   ],
-  days: {}, goals: [], books: [], money: [], skills: [], plans: [], quickTasks: [], events: [], notes: [],
+  days: {}, goals: [], books: [], money: [], skills: [], plans: [], quickTasks: [], events: [], notes: [], gym: emptyGym(),
 });
 
 // ── validation + migration ───────────────────────────────────────────────────
@@ -290,10 +317,72 @@ export function validateAndMigrate(input: unknown): ValidationResult {
     }
   }
 
+  // Gym slice: additive + sanitising (like notes/events) — malformed
+  // entries are dropped/clamped, never a reason to reject the whole backup.
+  const gym = emptyGym();
+  if (isObj(input.gym)) {
+    const g = input.gym;
+    if (Array.isArray(g.routines)) for (const r of g.routines) {
+      if (isObj(r) && isStr(r.id) && isStr(r.name) && r.name.trim()) {
+        gym.routines.push({
+          id: r.id, name: r.name,
+          exercises: (Array.isArray(r.exercises) ? r.exercises : [])
+            .filter((e): e is Record<string, unknown> => isObj(e) && isStr(e.name) && (e.name as string).trim() !== "")
+            .map((e) => ({
+              id: isStr(e.id) ? e.id : uid(), name: e.name as string,
+              sets: isNum(e.sets) ? Math.min(20, Math.max(1, Math.round(e.sets))) : 3,
+              reps: isNum(e.reps) ? Math.min(100, Math.max(1, Math.round(e.reps))) : 10,
+            })),
+        });
+      }
+    }
+    if (Array.isArray(g.sessions)) for (const ses of g.sessions) {
+      if (isObj(ses) && isStr(ses.id) && isStr(ses.date) && /^\d{4}-\d{2}-\d{2}$/.test(ses.date)) {
+        gym.sessions.push({
+          id: ses.id, date: ses.date,
+          title: isStr(ses.title) ? ses.title : "Workout",
+          ...(isStr(ses.routineId) ? { routineId: ses.routineId } : {}),
+          entries: (Array.isArray(ses.entries) ? ses.entries : [])
+            .filter((e): e is Record<string, unknown> => isObj(e) && isStr(e.exercise))
+            .map((e) => ({
+              exercise: e.exercise as string,
+              sets: (Array.isArray(e.sets) ? e.sets : [])
+                .filter((x): x is Record<string, unknown> => isObj(x))
+                .map((x) => ({
+                  reps: isNum(x.reps) ? Math.min(1000, Math.max(0, Math.round(x.reps))) : 0,
+                  weightKg: isNum(x.weightKg) ? Math.min(1000, Math.max(0, x.weightKg)) : 0,
+                  done: x.done === true,
+                })),
+            })),
+        });
+      }
+    }
+    if (Array.isArray(g.bodyWeight)) for (const b of g.bodyWeight) {
+      if (isObj(b) && isStr(b.id) && isStr(b.date) && isNum(b.kg) && b.kg > 0)
+        gym.bodyWeight.push({ id: b.id, date: b.date, kg: Math.min(500, b.kg) });
+    }
+    if (Array.isArray(g.goals)) for (const gl of g.goals) {
+      if (isObj(gl) && isStr(gl.id) && isStr(gl.title) && gl.title.trim())
+        gym.goals.push({
+          id: gl.id, title: gl.title,
+          target: isNum(gl.target) ? gl.target : 0,
+          current: isNum(gl.current) ? gl.current : 0,
+          unit: isStr(gl.unit) ? gl.unit : "kg",
+        });
+    }
+    if (isObj(g.settings)) {
+      gym.settings = {
+        units: g.settings.units === "lb" ? "lb" : "kg",
+        restSeconds: isNum(g.settings.restSeconds)
+          ? Math.min(600, Math.max(15, Math.round(g.settings.restSeconds))) : 90,
+      };
+    }
+  }
+
   if (errors.length) return { ok: false, errors };
   return {
     ok: true, migratedFrom: version,
-    state: { version: 2, settings, habits, days, goals, books, money, skills, plans, quickTasks, events, notes },
+    state: { version: 2, settings, habits, days, goals, books, money, skills, plans, quickTasks, events, notes, gym },
   };
 }
 
