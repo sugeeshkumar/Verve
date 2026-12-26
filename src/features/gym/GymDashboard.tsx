@@ -11,10 +11,11 @@ import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
 import { usePlanner } from "@/components/planner/PlannerProvider";
-import { uid } from "@/lib/store";
+import { uid, type GymSessionEntry } from "@/lib/store";
 import {
-  GROUP_LABEL, dayScore, glowFor, nextMuscle, parseQuickLog, setsOnDay,
-  weekByBody, weeklySets, type MuscleGroup,
+  GROUP_LABEL, dayScore, entrySummary, glowFor, nextMuscle, parseQuickLog,
+  removeEntryAt, removeMatchingEntry, restoreEntry, setsOnDay,
+  weekByBody, weeklySets, type MuscleGroup, type RemovedEntry,
 } from "./muscles";
 
 const MuscleScene = dynamic(() => import("./MuscleScene"), {
@@ -74,35 +75,81 @@ export default function GymDashboard() {
   const [quick, setQuick] = useState("");
   const [quickMsg, setQuickMsg] = useState<string | null>(null);
   const [pulse, setPulse] = useState<{ group: MuscleGroup; nonce: number } | null>(null);
+  // Last log/delete, for the Undo affordance next to the message.
+  const [undo, setUndo] = useState<
+    | { kind: "logged"; sessionId: string; entry: GymSessionEntry }
+    | { kind: "deleted"; removed: RemovedEntry }
+    | null
+  >(null);
 
   const submitQuick = (e: React.FormEvent) => {
     e.preventDefault();
     const parsed = parseQuickLog(quick);
     if (!parsed) {
       setQuickMsg("Try: leg press 150 x 12 x 3 — exercise, weight × reps × sets.");
+      setUndo(null);
       return;
     }
+    const existing = gym.sessions.find((x) => x.date === todayKey && x.title === "Quick log");
+    const sessionId = existing?.id ?? uid();
+    const entry: GymSessionEntry = {
+      exercise: parsed.exercise,
+      sets: Array.from({ length: parsed.sets }, () => ({
+        reps: parsed.reps, weightKg: parsed.weightKg, done: true,
+      })),
+    };
     patch((s) => {
-      let session = s.gym.sessions.find((x) => x.date === todayKey && x.title === "Quick log");
+      let session = s.gym.sessions.find((x) => x.id === sessionId);
       if (!session) {
-        session = { id: uid(), date: todayKey, title: "Quick log", entries: [] };
+        session = { id: sessionId, date: todayKey, title: "Quick log", entries: [] };
         s.gym.sessions.push(session);
       }
-      session.entries.push({
-        exercise: parsed.exercise,
-        sets: Array.from({ length: parsed.sets }, () => ({
-          reps: parsed.reps, weightKg: parsed.weightKg, done: true,
-        })),
-      });
+      session.entries.push(entry);
       return s;
     });
     setQuick("");
+    setUndo({ kind: "logged", sessionId, entry });
     const primary = parsed.groups[0];
     setQuickMsg(primary
-      ? `Logged — ${GROUP_LABEL[primary].toLowerCase()} lit. There they are.`
-      : "Logged. (No muscle group matched that exercise name yet.)");
+      ? `Logged ${parsed.exercise} ${entrySummary(entry)} — ${GROUP_LABEL[primary].toLowerCase()} lit.`
+      : `Logged ${parsed.exercise} ${entrySummary(entry)}. (No muscle group matched that name yet.)`);
     if (primary) setPulse({ group: primary, nonce: Date.now() });
   };
+
+  const deleteEntry = (sessionId: string, entryIndex: number) => {
+    const { removed } = removeEntryAt(gym.sessions, sessionId, entryIndex);
+    if (!removed) return;
+    patch((s) => {
+      s.gym.sessions = removeEntryAt(s.gym.sessions, sessionId, entryIndex).sessions;
+      return s;
+    });
+    setUndo({ kind: "deleted", removed });
+    setQuickMsg(`Deleted ${removed.entry.exercise} ${entrySummary(removed.entry)}.`);
+  };
+
+  const doUndo = () => {
+    if (!undo) return;
+    if (undo.kind === "logged") {
+      patch((s) => {
+        s.gym.sessions = removeMatchingEntry(s.gym.sessions, undo.sessionId, undo.entry).sessions;
+        return s;
+      });
+      setQuickMsg(`Removed ${undo.entry.exercise} ${entrySummary(undo.entry)}.`);
+    } else {
+      patch((s) => {
+        s.gym.sessions = restoreEntry(s.gym.sessions, undo.removed);
+        return s;
+      });
+      setQuickMsg(`Restored ${undo.removed.entry.exercise} ${entrySummary(undo.removed.entry)}.`);
+    }
+    setUndo(null);
+  };
+
+  const todaysEntries = gym.sessions
+    .filter((s) => s.date === todayKey)
+    .flatMap((s) => s.entries.map((entry, entryIndex) => ({
+      sessionId: s.id, sessionTitle: s.title, entry, entryIndex,
+    })));
 
   const addStarters = () =>
     patch((s) => {
@@ -161,8 +208,42 @@ export default function GymDashboard() {
           />
           <button className="gym-btn" type="submit">Log</button>
         </div>
-        {quickMsg && <p className="gym-note" role="status">{quickMsg}</p>}
+        {quickMsg && (
+          <p className="gym-note gym-quick-msg" role="status">
+            <span>{quickMsg}</span>
+            {undo && (
+              <button type="button" className="gym-undo" onClick={doUndo}>Undo</button>
+            )}
+          </p>
+        )}
       </form>
+
+      {todaysEntries.length > 0 && (
+        <section className="gym-today-log" data-gym-reveal aria-label="Today's log">
+          <h2>Today&rsquo;s log</h2>
+          <ul>
+            {todaysEntries.map(({ sessionId, sessionTitle, entry, entryIndex }) => (
+              <li key={`${sessionId}-${entryIndex}`}>
+                <div>
+                  <strong>{entry.exercise}</strong>
+                  <span className="gym-note">
+                    {entrySummary(entry)}
+                    {sessionTitle !== "Quick log" ? ` · ${sessionTitle}` : ""}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="gym-delete"
+                  aria-label={`Delete ${entry.exercise} ${entrySummary(entry)}`}
+                  onClick={() => deleteEntry(sessionId, entryIndex)}
+                >
+                  ✕
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="gym-grid">
         <div className="gym-card" data-gym-reveal>

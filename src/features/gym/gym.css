@@ -140,3 +140,24 @@
 .gym-quick-row input::placeholder { color: rgba(242, 236, 221, .4); }
 .gym-quick .gym-note { color: var(--gym-muted); font-size: 13px; margin: 8px 2px 0; }
 .gym-credit { margin-top: 28px; font-size: 11px; line-height: 1.55; color: rgba(242, 236, 221, .45); }
+.gym-quick-msg { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.gym-undo {
+  border: 1px solid rgba(224, 138, 76, .55); background: rgba(224, 138, 76, .16);
+  color: var(--gym-ink); border-radius: 999px; padding: 6px 14px;
+  font-weight: 700; font-size: 13px; cursor: pointer; min-height: 36px;
+}
+.gym-today-log { margin-top: 18px; }
+.gym-today-log h2 { font-size: 15px; margin: 0 0 8px; }
+.gym-today-log ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.gym-today-log li {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: var(--gym-surface); border: 1px solid var(--gym-line);
+  border-radius: 12px; padding: 10px 8px 10px 14px;
+}
+.gym-today-log .gym-note { display: block; color: var(--gym-muted); font-size: 13px; margin-top: 2px; }
+.gym-delete {
+  flex: none; width: 44px; height: 44px; border-radius: 12px; cursor: pointer;
+  border: 1px solid var(--gym-line); background: rgba(0, 0, 0, .22);
+  color: var(--gym-muted); font-size: 16px; line-height: 1;
+}
+.gym-delete:hover, .gym-delete:focus-visible { color: #ffb59a; border-color: rgba(224, 138, 76, .6); }

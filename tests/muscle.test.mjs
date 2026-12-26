@@ -3,8 +3,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  CELL_CODES, dayScore, glowFor, groupsForExercise, nextMuscle,
-  parseQuickLog, weekByBody, weeklySets,
+  CELL_CODES, dayScore, entrySummary, glowFor, groupsForExercise, nextMuscle,
+  parseQuickLog, removeEntryAt, removeMatchingEntry, restoreEntry,
+  weekByBody, weeklySets,
 } from "../src/features/gym/muscles.ts";
 
 test("parseQuickLog parses reel-style entries", () => {
@@ -89,4 +90,54 @@ test("cell map covers all 512 palette cells with every group present", () => {
   assert.equal(CELL_CODES.length, 512);
   for (let code = 1; code <= 10; code++)
     assert.ok(CELL_CODES.includes(code), `code ${code} present`);
+});
+
+const entry = (exercise, weightKg, reps, n) => ({
+  exercise,
+  sets: Array.from({ length: n }, () => ({ reps, weightKg, done: true })),
+});
+const logSession = (id, entries) => ({ id, date: "2026-12-26", title: "Quick log", entries });
+
+test("removeEntryAt deletes one entry and drops empty sessions", () => {
+  const sessions = [
+    logSession("a", [entry("Bench", 60, 8, 4), entry("Leg press", 150, 12, 3)]),
+    logSession("b", [entry("Lat pulldown", 50, 10, 3)]),
+  ];
+  const one = removeEntryAt(sessions, "a", 0);
+  assert.equal(one.removed.entry.exercise, "Bench");
+  assert.deepEqual(one.sessions.map((s) => s.entries.map((e) => e.exercise)),
+    [["Leg press"], ["Lat pulldown"]]);
+  const emptied = removeEntryAt(one.sessions, "b", 0);
+  assert.deepEqual(emptied.sessions.map((s) => s.id), ["a"]);
+  // original untouched, bad targets are no-ops
+  assert.equal(sessions[0].entries.length, 2);
+  assert.equal(removeEntryAt(sessions, "nope", 0).removed, null);
+  assert.equal(removeEntryAt(sessions, "a", 9).removed, null);
+});
+
+test("removeMatchingEntry undoes exactly the logged entry", () => {
+  const bench = entry("Bench", 60, 8, 4);
+  const sessions = [logSession("a", [bench, entry("Bench", 60, 8, 4), entry("Squat", 80, 5, 5)])];
+  const { sessions: next, removed } = removeMatchingEntry(sessions, "a", bench);
+  assert.equal(removed.entryIndex, 1); // most recent match
+  assert.equal(next[0].entries.length, 2);
+  assert.equal(weeklySets(next, "2026-12-26").chest, 4);
+});
+
+test("restoreEntry puts a deleted entry back, recreating its session", () => {
+  const sessions = [logSession("a", [entry("Bench", 60, 8, 4), entry("Squat", 80, 5, 5)])];
+  const { sessions: afterDelete, removed } = removeEntryAt(sessions, "a", 0);
+  assert.deepEqual(restoreEntry(afterDelete, removed), sessions);
+  const only = [logSession("a", [entry("Bench", 60, 8, 4)])];
+  const gone = removeEntryAt(only, "a", 0);
+  assert.deepEqual(gone.sessions, []);
+  assert.deepEqual(restoreEntry(gone.sessions, gone.removed), only);
+});
+
+test("entrySummary formats uniform and mixed entries", () => {
+  assert.equal(entrySummary(entry("Bench", 60, 8, 4)), "60 kg × 8 × 4");
+  assert.equal(entrySummary(entry("Push-up", 0, 15, 3)), "15 × 3");
+  assert.equal(entrySummary({ exercise: "Bench", sets: [
+    { reps: 8, weightKg: 60, done: true }, { reps: 6, weightKg: 70, done: true },
+  ] }), "2 sets · top 70 kg");
 });
