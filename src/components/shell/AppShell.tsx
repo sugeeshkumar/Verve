@@ -17,7 +17,7 @@ const NAV = [
   { href: "/week", label: "Calendar", icon: "🗓" },
   { href: "/growth", label: "Growth", icon: "🌿" },
   { href: "/life", label: "Life", icon: "🪙" },
-  { href: "/journal", label: "Journal", icon: "🪶" },
+  { href: "/journal", label: "Notebook", icon: "📓" },
   { href: "/settings", label: "Settings", icon: "⚙" },
 ];
 

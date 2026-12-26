@@ -1205,3 +1205,43 @@ a.coming-up-item:hover { text-decoration: underline; }
   .cal-month-chip.plan { display: block; }
   .cal-title { min-width: 0; font-size: 14.5px; }
 }
+
+/* ── Notebook (simple notes) ────────────────────────────────────────── */
+.notebook-card { padding: 0; overflow: hidden; }
+.notebook { display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: 560px; }
+.notebook-list { border-right: 1px solid var(--line); padding: 16px; display: flex; flex-direction: column; gap: 12px; background: var(--surface-2); }
+.notebook-list-head { display: flex; gap: 8px; }
+.notebook-list-head input { flex: 1; min-width: 0; font: inherit; padding: 9px 13px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+.notebook-add { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); font-size: 22px; line-height: 1; cursor: pointer; flex: none; }
+.notebook-items { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+.notebook-item { text-align: left; font: inherit; border: 1px solid transparent; background: var(--surface); color: var(--ink); border-radius: 14px; padding: 11px 13px; cursor: pointer; display: flex; flex-direction: column; gap: 3px; }
+.notebook-item.sel { border-color: var(--accent); box-shadow: var(--shadow); }
+.notebook-item-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.notebook-item-top strong { font-family: var(--serif); font-size: 15.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notebook-item-top span { font-size: 11.5px; color: var(--muted); flex: none; }
+.notebook-item-preview { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notebook-item-tag { align-self: flex-start; font-size: 10.5px; background: var(--accent-soft); border-radius: 999px; padding: 1px 8px; color: var(--ink); }
+.notebook-editor { padding: 20px 22px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.notebook-editor-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.notebook-back { display: none; border: 0; background: transparent; font: inherit; color: var(--accent); font-weight: 650; cursor: pointer; padding: 4px 0; }
+.notebook-daychip { font-size: 12px; background: var(--accent-soft); border-radius: 999px; padding: 4px 11px; }
+.notebook-daychip.btnlike { border: 1px dashed var(--accent); background: transparent; color: var(--ink); font: inherit; font-size: 12px; cursor: pointer; }
+.notebook-title { font-family: var(--serif); font-size: 27px; font-weight: 600; border: 0; background: transparent; color: var(--ink); outline: none; width: 100%; padding: 2px 0; }
+.notebook-title::placeholder { color: var(--muted); opacity: .6; }
+.notebook-body {
+  flex: 1; min-height: 320px; resize: vertical; border: 0; outline: none;
+  background: repeating-linear-gradient(180deg, transparent 0, transparent 31px, var(--line) 31px, var(--line) 32px);
+  font: inherit; font-size: 16px; line-height: 32px; color: var(--ink); padding: 0 2px;
+}
+.notebook-good { display: flex; flex-direction: column; gap: 7px; }
+.notebook-good input { font: inherit; padding: 8px 12px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+.notebook-editor-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.notebook-empty { flex: 1; display: grid; place-content: center; gap: 14px; text-align: center; color: var(--muted); font-family: var(--serif); font-style: italic; font-size: 17px; }
+@media (max-width: 720px) {
+  .notebook { grid-template-columns: minmax(0, 1fr); min-height: 480px; }
+  .notebook-list { border-right: 0; }
+  .notebook-editor { display: none; }
+  .notebook.editing .notebook-list { display: none; }
+  .notebook.editing .notebook-editor { display: flex; }
+  .notebook-back { display: block; }
+}
