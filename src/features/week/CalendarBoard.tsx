@@ -71,7 +71,19 @@ export default function CalendarBoard() {
     setQuick("");
   };
 
-  const tapSlot = (dateKey: string, e: React.PointerEvent<HTMLDivElement>) => {
+  // Tap-to-add fires on pointer UP with almost no movement, so starting
+  // a scroll on the calendar never creates an event (same lesson as the
+  // petals). Movement or a long press cancels the tap.
+  const tapStart = useRef<{ x: number; y: number; t: number } | null>(null);
+  const tapSlotDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    tapStart.current = { x: e.clientX, y: e.clientY, t: Date.now() };
+  };
+  const tapSlotUp = (dateKey: string, e: React.PointerEvent<HTMLDivElement>) => {
+    const start = tapStart.current;
+    tapStart.current = null;
+    if (!start) return;
+    if (Math.abs(e.clientX - start.x) + Math.abs(e.clientY - start.y) > 10) return;
+    if (Date.now() - start.t > 600) return;
     if ((e.target as HTMLElement).closest(".cal-event")) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const min = snap30(START_HOUR * 60 + ((e.clientY - rect.top) / HOUR_PX) * 60);
@@ -222,7 +234,9 @@ export default function CalendarBoard() {
             </div>
             {dayKeys.map((key) => (
               <div key={key} className="cal-daycol" style={{ height: GRID_H }}
-                onPointerDown={(e) => tapSlot(key, e)}>
+                onPointerDown={tapSlotDown}
+                onPointerUp={(e) => tapSlotUp(key, e)}
+                onPointerCancel={() => { tapStart.current = null; }}>
                 {key === todayKey && nowMin >= START_HOUR * 60 && nowMin <= END_HOUR * 60 && (
                   <div className="cal-now" style={{ top: topFor(nowMin) }} aria-hidden="true" />
                 )}
