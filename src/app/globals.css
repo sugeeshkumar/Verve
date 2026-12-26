@@ -1286,4 +1286,48 @@ a.coming-up-item:hover { text-decoration: underline; }
 .module-gym { background: linear-gradient(150deg, #16241a, #243326 60%, #2a2118); color: #f2ecdd;
   border: 1px solid rgba(214, 178, 106, .45); }
 .module-gym .module-entry-arrow { color: #d6b26a; }
-@media (prefers-reduced-motion: reduce) { .module-entry { transition: none; } }
+/* G5 rich hub card: botanical hub identity, subtle ember hint only. */
+.module-gym-rich { align-items: flex-start; }
+.module-gym-rich:hover { transform: none; }
+.module-gym-signals { display: flex; flex-wrap: wrap; gap: 4px 12px;
+  font-size: 12.5px; opacity: .85; margin-top: 3px; }
+.module-gym-lit { display: block; height: 5px; border-radius: 99px;
+  background: rgba(242, 236, 221, .16); margin-top: 8px; overflow: hidden; }
+.module-gym-lit > span { display: block; height: 100%; border-radius: 99px;
+  background: linear-gradient(90deg, #d6b26a, #ff7a1a);
+  transition: width .6s ease; }
+.module-gym-actions { display: flex; flex-direction: column; gap: 6px;
+  flex: none; align-items: stretch; }
+.module-gym-cta { text-decoration: none; text-align: center; font-weight: 700;
+  font-size: 14px; color: #241a0d; padding: 10px 16px; border-radius: 99px;
+  background: linear-gradient(180deg, #ffb35c, #ff7a1a);
+  box-shadow: 0 4px 14px rgba(255, 122, 26, .35); min-height: 44px;
+  display: inline-flex; align-items: center; justify-content: center; }
+.module-gym-cta:hover { filter: brightness(1.06); }
+.module-gym-open { text-decoration: none; text-align: center; font-size: 12.5px;
+  color: #f2ecdd; opacity: .8; padding: 6px 10px; border-radius: 99px;
+  border: 1px solid rgba(242, 236, 221, .35); min-height: 32px;
+  display: inline-flex; align-items: center; justify-content: center; }
+.module-gym-open:hover { opacity: 1; }
+.module-gym-cta:focus-visible, .module-gym-open:focus-visible {
+  outline: 2px solid #ffb35c; outline-offset: 2px; }
+@media (max-width: 560px) {
+  .module-gym-rich { flex-wrap: wrap; }
+  .module-gym-actions { flex-direction: row; width: 100%; }
+  .module-gym-cta { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .module-entry { transition: none; }
+  .module-gym-lit > span { transition: none; }
+}
+/* G5 Calendar workout chips (derived from Gym sessions, read-only). */
+.cal-workout-chip { font-size: 11px; text-decoration: none;
+  background: linear-gradient(150deg, #243326, #2a2118); color: #f2ecdd;
+  border: 1px solid rgba(255, 122, 26, .45); border-radius: 7px;
+  padding: 2px 6px; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; display: block; }
+.cal-workout-chip:hover { border-color: rgba(255, 122, 26, .85); }
+.cal-month-chip.workout { background: #2a2118; color: #ffd9ae; }
+@media (max-width: 640px) {
+  .cal-month-chip.workout { display: block; }
+}

@@ -59,9 +59,16 @@ export function useHomeMotion(
         };
         if (reduce) return; // stillness, fully honoured
 
-        const ctx = gsap.context(() => {
+        // NOTE: no nested gsap.context here — a context created inside
+        // the matchMedia context makes mm.revert() recurse forever in
+        // getTweens (RangeError: Maximum call stack size exceeded) on
+        // client-side navigation away from Home. The matchMedia context
+        // already records/reverts everything created in this callback;
+        // q() scopes selectors to the Home root.
+        const q = gsap.utils.selector(root);
+        {
           // Hero text choreography (framer keeps the scroll parallax).
-          gsap.from("[data-home-hero]", {
+          gsap.from(q("[data-home-hero]"), {
             y: returning ? 8 : 20,
             autoAlpha: 0,
             duration: returning ? 0.35 : 0.7,
@@ -69,7 +76,7 @@ export function useHomeMotion(
             stagger: returning ? 0.03 : 0.1,
             clearProps: "transform,opacity,visibility",
           });
-          gsap.from(".hero-meta .pill", {
+          gsap.from(q(".hero-meta .pill"), {
             scale: 0.9,
             autoAlpha: 0,
             duration: 0.45,
@@ -81,8 +88,8 @@ export function useHomeMotion(
 
           // Widgets rise in as they enter — above-fold ones form the
           // second half of the entrance choreography.
-          gsap.set("[data-home-reveal]", { y: returning ? 10 : 26, autoAlpha: 0 });
-          ScrollTrigger.batch("[data-home-reveal]", {
+          gsap.set(q("[data-home-reveal]"), { y: returning ? 10 : 26, autoAlpha: 0 });
+          ScrollTrigger.batch(q("[data-home-reveal]"), {
             start: "top 94%",
             once: true,
             onEnter: (batch) =>
@@ -98,32 +105,32 @@ export function useHomeMotion(
           });
 
           // Week bars grow from the left when the week card arrives.
-          gsap.from(".daycell .bar > div", {
+          gsap.from(q(".daycell .bar > div"), {
             scaleX: 0,
             transformOrigin: "left center",
             duration: 0.7,
             ease: "power3.out",
             stagger: 0.06,
-            scrollTrigger: { trigger: ".daycell", start: "top 92%", once: true },
+            scrollTrigger: { trigger: q(".daycell")[0], start: "top 92%", once: true },
             clearProps: "transform",
           });
 
           // Mini bookshelf spines settle onto the plank one by one
           // (only when he has books — no shelf, no trigger, no warnings).
-          if (root.querySelector(".mini-shelf")) gsap.from(".mini-spine", {
+          if (root.querySelector(".mini-shelf")) gsap.from(q(".mini-spine"), {
             y: 10,
             autoAlpha: 0,
             duration: 0.45,
             ease: "power2.out",
             stagger: 0.045,
-            scrollTrigger: { trigger: ".mini-shelf", start: "top 94%", once: true },
+            scrollTrigger: { trigger: q(".mini-shelf")[0], start: "top 94%", once: true },
             clearProps: "transform,opacity,visibility",
           });
 
           // Drifting leaves by day, fireflies by night (rendered by
           // HomeView per lighting). Transform/opacity only; paused while
           // the hero is off-screen so the phone isn't animating unseen work.
-          const drift = gsap.utils.toArray<HTMLElement>(".home-drift span").map(
+          const drift = gsap.utils.toArray<HTMLElement>(q(".home-drift span")).map(
             (el, i) =>
               gsap.to(el, {
                 x: i % 2 ? -16 - i * 3 : 14 + i * 3,
@@ -138,7 +145,7 @@ export function useHomeMotion(
           );
           if (drift.length) {
             ScrollTrigger.create({
-              trigger: ".hero-home",
+              trigger: q(".hero-home")[0],
               start: "top bottom",
               end: "bottom top",
               onToggle: (self) =>
@@ -148,7 +155,7 @@ export function useHomeMotion(
 
           // Snapshot widgets lift on hover — pointer devices only, never touch.
           if (hoverable) {
-            gsap.utils.toArray<HTMLElement>("a.card.widget").forEach((el) => {
+            gsap.utils.toArray<HTMLElement>(q("a.card.widget")).forEach((el) => {
               const lift = () =>
                 gsap.to(el, { y: -3, duration: 0.3, ease: "power2.out" });
               const settle = () =>
@@ -161,9 +168,7 @@ export function useHomeMotion(
               });
             });
           }
-        }, root);
-
-        return () => ctx.revert();
+        }
       }
     );
 

@@ -15,6 +15,7 @@ import gsap from "gsap";
 import { usePlanner } from "@/components/planner/PlannerProvider";
 import { uid, type GymActiveSession } from "@/lib/store";
 import { GROUP_LABEL } from "./muscles";
+import { displayToKg, fmtVolume, fmtWeight, kgToDisplay } from "./units";
 import { searchLibrary } from "./library";
 import {
   activeCounts, addExerciseToActive, adjustRest, clearRest,
@@ -53,6 +54,7 @@ export default function GymSessionLogger() {
   const { state, patch, todayKey } = usePlanner();
   const router = useRouter();
   const gym = state.gym;
+  const unit = gym.settings.units;
   const stored = gym.activeSession ?? null;
 
   // Local draft of the active session; flushed to patch() debounced
@@ -158,7 +160,7 @@ export default function GymSessionLogger() {
         <div className="gym-summary-flame" aria-hidden="true">🔥</div>
         <h1>Workout done</h1>
         <p className="gym-sub">
-          {summary.doneSets} sets · {summary.volumeKg.toLocaleString()} kg moved ·{" "}
+          {summary.doneSets} sets · {fmtVolume(summary.volumeKg, unit)} moved ·{" "}
           {summary.durationMin} min
         </p>
         {summary.musclesLit.length > 0 && (
@@ -170,7 +172,7 @@ export default function GymSessionLogger() {
         )}
         {summary.prs.map((pr) => (
           <p key={pr.exercise} className="gym-pr">
-            🏆 New PR — {pr.exercise} {pr.weightKg} kg (was {pr.previousKg} kg)
+            🏆 New PR — {pr.exercise} {fmtWeight(pr.weightKg, unit)} (was {fmtWeight(pr.previousKg, unit)})
           </p>
         ))}
         <Link className="gym-btn gym-start-btn" href="/gym">
@@ -328,7 +330,7 @@ export default function GymSessionLogger() {
       </section>
 
       {draft.entries.map((entry, entryIndex) => {
-        const last = lastPerformance(gym.sessions, entry.exercise, entry.exerciseId);
+        const last = lastPerformance(gym.sessions, entry.exercise, entry.exerciseId, unit);
         const primary = primaryGroupOf(entry.exercise, gym.customExercises);
         const isSuperset = /superset/i.test(entry.note ?? "");
         const allDone = entry.sets.length > 0 && entry.sets.every((s) => s.done);
@@ -384,19 +386,19 @@ export default function GymSessionLogger() {
             {!entry.skipped && (
               <>
                 <div className="gym-set-head" aria-hidden="true">
-                  <span>Set</span><span>kg</span><span>reps</span><span>done</span>
+                  <span>Set</span><span>{unit}</span><span>reps</span><span>done</span>
                 </div>
                 {entry.sets.map((set, setIndex) => (
                   <div key={setIndex} className={`gym-set-row${set.done ? " done" : ""}${burnKey?.startsWith(`${entry.id}-${setIndex}-`) ? " burn" : ""}`}>
                     <span className="gym-set-num">{setIndex + 1}</span>
                     <input
-                      type="number" inputMode="decimal" min={0} step="0.5"
-                      value={set.weightKg || ""}
+                      type="number" inputMode="decimal" min={0} step={unit === "lb" ? "1" : "0.5"}
+                      value={set.weightKg ? kgToDisplay(set.weightKg, unit) : ""}
                       placeholder="0"
-                      aria-label={`${entry.exercise} set ${setIndex + 1} weight in kg`}
+                      aria-label={`${entry.exercise} set ${setIndex + 1} weight in ${unit}`}
                       onChange={(e) => update((a) => {
                         const s = a.entries.find((x) => x.id === entry.id)?.sets[setIndex];
-                        if (s) s.weightKg = Math.min(1000, Math.max(0, Number(e.target.value) || 0));
+                        if (s) s.weightKg = Math.min(1000, displayToKg(Number(e.target.value) || 0, unit));
                       })}
                       onBlur={() => draftRef.current && flush(draftRef.current)}
                     />

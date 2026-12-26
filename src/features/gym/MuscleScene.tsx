@@ -21,12 +21,14 @@ export interface MuscleSceneProps {
   glow: Record<MuscleGroup, number>;
   /** Group to pulse (set when a quick log lands), with a nonce. */
   pulse: { group: MuscleGroup; nonce: number } | null;
+  /** G5 settings: which side the model opens on. */
+  defaultView?: "front" | "back";
 }
 
-export default function MuscleScene({ glow, pulse }: MuscleSceneProps) {
+export default function MuscleScene({ glow, pulse, defaultView = "front" }: MuscleSceneProps) {
   const mountRef = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
-  const [view, setView] = useState<"front" | "back">("front");
+  const [view, setView] = useState<"front" | "back">(defaultView);
   const glowRef = useRef(glow);
   glowRef.current = glow;
   const pulseRef = useRef<{ group: MuscleGroup; start: number } | null>(null);
@@ -90,6 +92,7 @@ export default function MuscleScene({ glow, pulse }: MuscleSceneProps) {
     cellTex.needsUpdate = true;
 
     const group = new THREE.Group();
+    if (defaultView === "back") group.rotation.y = Math.PI;
     scene.add(group);
     let disposed = false;
 

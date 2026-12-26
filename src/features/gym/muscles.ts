@@ -6,8 +6,9 @@
 // skinned mesh; each structure owns a palette UV cell (u = cell/512).
 // CELL_CODES maps cell → training group / layer for the glow shader.
 
-import type { GymCustomExercise, GymSession, GymSessionEntry } from "@/lib/store";
+import type { GymCustomExercise, GymSession, GymSessionEntry, GymSetLog } from "@/lib/store";
 import { matchLibraryExercise } from "./library.ts";
+import { displayToKg, fmtWeight, type WeightUnit } from "./units.ts";
 
 export const MUSCLE_GROUPS = [
   "chest", "back", "shoulders", "arms", "core", "glutes", "legs",
@@ -62,15 +63,20 @@ export interface QuickLog {
   groups: MuscleGroup[];
 }
 
-export function parseQuickLog(input: string): QuickLog | null {
+/** Bare weights use the settings unit; an explicit kg/lb suffix wins. */
+export function parseQuickLog(
+  input: string, defaultUnit: WeightUnit = "kg"
+): QuickLog | null {
   const m = input.trim().match(
     /^(.+?)\s+(\d+(?:\.\d+)?)\s*(kg|lb|lbs)?\s*[x×]\s*(\d+)(?:\s*[x×]\s*(\d+))?$/i
   );
   if (!m) return null;
   const exercise = m[1].trim().replace(/\s+/g, " ");
   if (!exercise || /^\d+$/.test(exercise)) return null;
-  let weightKg = parseFloat(m[2]);
-  if (m[3] && /^lb/i.test(m[3])) weightKg = Math.round(weightKg * 0.4536 * 10) / 10;
+  const unit: WeightUnit = m[3]
+    ? (/^lb/i.test(m[3]) ? "lb" : "kg")
+    : defaultUnit;
+  const weightKg = displayToKg(parseFloat(m[2]), unit);
   const reps = parseInt(m[4], 10);
   const sets = m[5] ? parseInt(m[5], 10) : 1;
   if (!(weightKg > 0 && weightKg <= 1000)) return null;
@@ -154,8 +160,10 @@ export function dayScore(input: {
   water: number; waterGoal: number;
   sleepMinutes: number | null;
   habitsDone: number; habitsTotal: number;
+  cardioMinutes?: number; // 60 min cardio = full training portion
 }): number {
-  const training = Math.min(1, input.setsToday / 12) * 40;
+  const training = Math.min(1,
+    input.setsToday / 12 + (input.cardioMinutes ?? 0) / 60) * 40;
   const water = input.waterGoal > 0 ? Math.min(1, input.water / input.waterGoal) * 20 : 0;
   const sleep = input.sleepMinutes ? Math.min(1, input.sleepMinutes / 480) * 20 : 0;
   const habits = input.habitsTotal > 0 ? (input.habitsDone / input.habitsTotal) * 20 : 0;
@@ -237,17 +245,20 @@ export function restoreEntry(
   });
 }
 
-/** "60 kg × 8 × 4" when uniform, else a compact summary. */
-export function entrySummary(entry: GymSessionEntry): string {
+/** "60 kg × 8 × 4" when uniform, else a compact summary.
+ *  Display unit only — stored weightKg is canonical. */
+export function entrySummary(
+  entry: GymSessionEntry, unit: WeightUnit = "kg"
+): string {
   const done = entry.sets;
   if (done.length === 0) return "no sets";
   const uniform = done.every((s) => s.reps === done[0].reps && s.weightKg === done[0].weightKg);
   if (uniform) {
-    const w = done[0].weightKg > 0 ? `${done[0].weightKg} kg × ` : "";
+    const w = done[0].weightKg > 0 ? `${fmtWeight(done[0].weightKg, unit)} × ` : "";
     return `${w}${done[0].reps} × ${done.length}`;
   }
   const top = Math.max(...done.map((s) => s.weightKg));
-  return top > 0 ? `${done.length} sets · top ${top} kg` : `${done.length} sets`;
+  return top > 0 ? `${done.length} sets · top ${fmtWeight(top, unit)}` : `${done.length} sets`;
 }
 
 // ── G5 forge hero stats ──────────────────────────────────────────────
@@ -281,4 +292,48 @@ export function setsLeftToday(
     done += Math.min(logged, ex.sets);
   }
   return { planned, done, left: Math.max(0, planned - done) };
+}
+
+// ── editing past set numbers ─────────────────────────────────────────
+/** Validate edited sets: ≥1 set, reps 1..1000, weight 0..1000 kg
+ *  (0 = bodyweight). Returns cleaned sets or an error message. */
+export function validateEditedSets(
+  sets: GymSetLog[]
+): { ok: true; sets: GymSetLog[] } | { ok: false; error: string } {
+  if (!sets.length) return { ok: false, error: "Keep at least one set — or delete the entry." };
+  if (sets.length > 20) return { ok: false, error: "At most 20 sets per exercise." };
+  const clean: GymSetLog[] = [];
+  for (let i = 0; i < sets.length; i++) {
+    const s = sets[i];
+    if (!Number.isFinite(s.reps) || s.reps < 1 || s.reps > 1000)
+      return { ok: false, error: `Set ${i + 1}: reps must be 1–1000.` };
+    if (!Number.isFinite(s.weightKg) || s.weightKg < 0 || s.weightKg > 1000)
+      return { ok: false, error: `Set ${i + 1}: weight must be 0–1000 kg.` };
+    clean.push({
+      reps: Math.round(s.reps),
+      weightKg: Math.round(s.weightKg * 100) / 100,
+      done: s.done !== false,
+    });
+  }
+  return { ok: true, sets: clean };
+}
+
+/** Replace one entry's sets. Derived stats (PRs/charts/glow/score)
+ *  recompute from sessions, so they follow automatically. Returns the
+ *  previous entry for an Undo affordance. */
+export function editEntrySets(
+  sessions: GymSession[], sessionId: string, entryIndex: number,
+  sets: GymSetLog[]
+): { sessions: GymSession[]; previous: GymSessionEntry | null } {
+  const v = validateEditedSets(sets);
+  if (!v.ok) return { sessions, previous: null };
+  let previous: GymSessionEntry | null = null;
+  const next = sessions.map((s) => {
+    if (s.id !== sessionId || !s.entries[entryIndex]) return s;
+    previous = cloneEntry(s.entries[entryIndex]);
+    const entries = s.entries.map((e, i) =>
+      i === entryIndex ? { ...cloneEntry(e), sets: v.sets } : e);
+    return { ...s, entries };
+  });
+  return { sessions: previous ? next : sessions, previous };
 }

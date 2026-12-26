@@ -25,6 +25,7 @@ import {
 } from "@/lib/store";
 import { spineFor } from "@/lib/books";
 import { MODULES } from "@/lib/modules";
+import { gymHubSummary } from "@/features/gym/hub";
 import { GardenTree, HabitTiles, MoodCheckin, WaterGlass } from "@/components/planner/widgets";
 
 export default function HomeView() {
@@ -166,20 +167,81 @@ export default function HomeView() {
 
       <div data-home-reveal><QuickUpdate /></div>
 
-      {/* ── mini-app launcher (Personal OS): registry-driven entries ── */}
-      {MODULES.filter((m) => m.enabled).map((m) => (
-        <div data-home-reveal key={m.id}>
-          <Link href={m.href} className={`module-entry module-${m.id}`}
-            aria-label={`Open ${m.title} — ${m.tagline}`}>
-            <span className="module-entry-icon" aria-hidden="true">{m.icon}</span>
-            <span className="module-entry-text">
-              <strong>{m.title} · {m.tagline}</strong>
-              <small>{m.summary(state)}</small>
-            </span>
-            <span className="module-entry-arrow" aria-hidden="true">→</span>
-          </Link>
-        </div>
-      ))}
+      {/* ── mini-app launcher (Personal OS): registry-driven entries.
+          Gym gets the rich G5 hub card (live signals, botanical hub
+          identity with a subtle ember hint — not the forge itself). ── */}
+      {MODULES.filter((m) => m.enabled).map((m) => {
+        if (m.id !== "gym") {
+          return (
+            <div data-home-reveal key={m.id}>
+              <Link href={m.href} className={`module-entry module-${m.id}`}
+                aria-label={`Open ${m.title} — ${m.tagline}`}>
+                <span className="module-entry-icon" aria-hidden="true">{m.icon}</span>
+                <span className="module-entry-text">
+                  <strong>{m.title} · {m.tagline}</strong>
+                  <small>{m.summary(state, todayKey)}</small>
+                </span>
+                <span className="module-entry-arrow" aria-hidden="true">→</span>
+              </Link>
+            </div>
+          );
+        }
+        const g = gymHubSummary(state.gym, todayKey);
+        return (
+          <div data-home-reveal key={m.id}>
+            <section className="module-entry module-gym module-gym-rich"
+              aria-label="Gym — The Forge">
+              <span className="module-entry-icon" aria-hidden="true">{m.icon}</span>
+              <span className="module-entry-text">
+                <strong>Gym · The Forge</strong>
+                {g.state === "empty" ? (
+                  <small>
+                    Your training space is ready — add your 6-day plan and
+                    the muscle map starts lighting up.
+                  </small>
+                ) : (
+                  <>
+                    <small>
+                      {g.state === "active"
+                        ? <>🔥 In progress: <b>{g.resumeTitle}</b></>
+                        : g.nextRoutine && (
+                          <>
+                            {g.nextRoutine.assignedToday ? "Today" : "Next in rotation"}:{" "}
+                            <b>{g.nextRoutine.name}</b>
+                            {g.nextRoutine.focus ? ` · ${g.nextRoutine.focus}` : ""}
+                          </>
+                        )}
+                      {g.sets && (
+                        g.sets.left === 0 && g.sets.planned > 0
+                          ? " · all sets done 🔥"
+                          : ` · ${g.sets.done}/${g.sets.planned} sets · ${g.sets.left} left`
+                      )}
+                    </small>
+                    <span className="module-gym-signals">
+                      <span>Body {g.bodyLit}% lit ({g.litGroups}/7)</span>
+                      {g.dayStreak > 0 && <span>🔥 {g.dayStreak}-day streak</span>}
+                      {g.weekStreak > 0 && <span>{g.weekStreak}-week streak</span>}
+                      {g.lastWorkout && (
+                        <span>Last: {g.lastWorkout.title} · {fmtDate(g.lastWorkout.date)}</span>
+                      )}
+                    </span>
+                    <span className="module-gym-lit" aria-hidden="true">
+                      <span style={{ width: `${g.bodyLit}%` }} />
+                    </span>
+                  </>
+                )}
+              </span>
+              <span className="module-gym-actions">
+                <Link className="module-gym-cta" href={g.ctaHref}>
+                  {g.state === "active" ? "Resume →" : g.state === "empty" ? "Add plan →" : "Start →"}
+                </Link>
+                <Link className="module-gym-open" href="/gym"
+                  aria-label="Open Gym">Open Gym</Link>
+              </span>
+            </section>
+          </div>
+        );
+      })}
 
       {/* ── important dates: dashboard shows them only on the day ─────── */}
       {todaysPlans.length > 0 && (

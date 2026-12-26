@@ -121,6 +121,15 @@ export interface GymActiveSession {
   restTotalSeconds?: number;
 }
 export interface GymBodyWeight { id: string; date: string; kg: number; }
+// Cardio (additive): duration-based work, kept out of strength sets so
+// volume/PR maths stay honest. kind is a catalogue key or "custom".
+export interface GymCardio {
+  id: string; date: string; // YYYY-MM-DD
+  kind: string; label: string;
+  minutes: number;
+  distanceKm?: number;
+  calories?: number;
+}
 // G4: goal kinds. exercise/frequency/bodyweight progress is derived
 // from real logged data; manual keeps the original current/target.
 // Older goals have no kind and load as manual.
@@ -131,7 +140,11 @@ export interface GymGoal {
   exerciseId?: string; exerciseName?: string; // kind=exercise
   start?: number; // kind=bodyweight: kg when the goal was set (direction)
 }
-export interface GymSettings { units: "kg" | "lb"; restSeconds: number; }
+export interface GymSettings {
+  units: "kg" | "lb"; // display/input only — storage stays kg
+  restSeconds: number;
+  modelView?: "front" | "back"; // G5: muscle model default view
+}
 export interface GymState {
   routines: GymRoutine[];
   sessions: GymSession[];
@@ -142,11 +155,12 @@ export interface GymState {
   weekPlan: (string | null)[]; // G2: routineId per Mon..Sun, null = rest
   rotationNextId?: string; // G2: next routine in rotation pointer
   activeSession?: GymActiveSession; // G3: in-progress logger session
+  cardio: GymCardio[]; // additive, older data loads []
 }
 export const emptyGym = (): GymState => ({
   routines: [], sessions: [], bodyWeight: [], goals: [],
   settings: { units: "kg", restSeconds: 90 },
-  customExercises: [], weekPlan: [null, null, null, null, null, null, null],
+  customExercises: [], weekPlan: [null, null, null, null, null, null, null], cardio: [],
 });
 
 export interface Settings {
@@ -493,11 +507,28 @@ export function validateAndMigrate(input: unknown): ValidationResult {
         };
       }
     }
+    if (Array.isArray(g.cardio)) for (const c of g.cardio) {
+      if (isObj(c) && isStr(c.id) && isStr(c.date)
+          && /^\d{4}-\d{2}-\d{2}$/.test(c.date)
+          && isNum(c.minutes) && c.minutes > 0)
+        gym.cardio.push({
+          id: c.id, date: c.date,
+          kind: isStr(c.kind) && c.kind ? c.kind.slice(0, 32) : "custom",
+          label: isStr(c.label) && c.label.trim() ? c.label.slice(0, 80) : "Cardio",
+          minutes: Math.min(1440, Math.round(c.minutes)),
+          ...(isNum(c.distanceKm) && c.distanceKm > 0
+            ? { distanceKm: Math.min(1000, Math.round(c.distanceKm * 100) / 100) } : {}),
+          ...(isNum(c.calories) && c.calories > 0
+            ? { calories: Math.min(20000, Math.round(c.calories)) } : {}),
+        });
+    }
+    gym.cardio.sort((a, b) => a.date.localeCompare(b.date));
     if (isObj(g.settings)) {
       gym.settings = {
         units: g.settings.units === "lb" ? "lb" : "kg",
         restSeconds: isNum(g.settings.restSeconds)
           ? Math.min(600, Math.max(15, Math.round(g.settings.restSeconds))) : 90,
+        ...(g.settings.modelView === "back" ? { modelView: "back" as const } : {}),
       };
     }
   }

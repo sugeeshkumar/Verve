@@ -23,6 +23,13 @@ import {
 import { streaks } from "./progress";
 import { nextInRotation, routineForWeekday, seedSugeeshPlan } from "./library";
 import { startFreestyleSession, startSessionFromRoutine } from "./session";
+import { fmtWeight } from "./units";
+import {
+  CARDIO_KINDS, cardioLegGlowSets, cardioMinutesOnDay, cardioSummary,
+  parseCardioQuick, removeCardio, restoreCardio, weeklyCardio,
+} from "./cardio";
+import EntryEditor from "./EntryEditor";
+import { editEntrySets } from "./muscles";
 
 const MuscleScene = dynamic(() => import("./MuscleScene"), {
   ssr: false,
@@ -38,6 +45,7 @@ export default function GymDashboard() {
   const router = useRouter();
   const rootRef = useRef<HTMLDivElement>(null);
   const gym = state.gym;
+  const unit = gym.settings.units;
 
   const [shownScore, setShownScore] = useState(0);
   useEffect(() => {
@@ -48,12 +56,12 @@ export default function GymDashboard() {
         .from(".gym-hero .gym-sub", { opacity: 0, y: 14, duration: 0.5 }, "-=0.45")
         .from(".gym-score", { opacity: 0, scale: 0.8, duration: 0.55, ease: "back.out(1.8)" }, "-=0.4")
         .from(".gym-scene-wrap", {
-          opacity: 0, y: 44, scale: 0.965, transformPerspective: 900,
-          duration: 0.95,
+          opacity: 0, y: 24, scale: 0.98, duration: 0.8,
+          clearProps: "transform,opacity",
         }, "-=0.35")
         .from("[data-gym-reveal]:not(.gym-hero)", {
-          opacity: 0, y: 22, rotateX: 5, transformPerspective: 700,
-          duration: 0.65, stagger: 0.07,
+          opacity: 0, y: 10, duration: 0.45, stagger: 0.04,
+          clearProps: "transform,opacity",
         }, "-=0.55");
     }, rootRef);
     return () => ctx.revert();
@@ -70,7 +78,10 @@ export default function GymDashboard() {
   const latestWeight = [...gym.bodyWeight].sort((a, b) => b.date.localeCompare(a.date))[0];
 
   const sets = useMemo(() => weeklySets(gym.sessions, todayKey, gym.customExercises), [gym.sessions, todayKey]);
-  const glow = useMemo(() => glowFor(sets), [sets]);
+  const glowSets = useMemo(() => ({
+    ...sets, legs: sets.legs + cardioLegGlowSets(gym.cardio, todayKey),
+  }), [sets, gym.cardio, todayKey]);
+  const glow = useMemo(() => glowFor(glowSets), [glowSets]);
   const next = nextMuscle(sets);
   const week = useMemo(() => weekByBody(gym.sessions, todayKey, gym.customExercises), [gym.sessions, todayKey]);
   const today = state.days[todayKey];
@@ -79,11 +90,12 @@ export default function GymDashboard() {
     water: today?.water ?? 0, waterGoal: state.settings.waterGoal,
     sleepMinutes: today?.sleepMinutes ?? null,
     habitsDone: today?.doneHabits.length ?? 0, habitsTotal: state.habits.length,
+    cardioMinutes: cardioMinutesOnDay(gym.cardio, todayKey),
   });
   const weekTotal = Math.round(Object.values(sets).reduce((a, b) => a + b, 0));
-  const bodyLit = bodyLitPercent(sets);
-  const litGroups = litGroupCount(sets);
-  const gymStreaks = streaks(gym.sessions, todayKey);
+  const bodyLit = bodyLitPercent(glowSets);
+  const litGroups = litGroupCount(glowSets);
+  const gymStreaks = streaks(gym.sessions, todayKey, gym.cardio);
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -106,14 +118,30 @@ export default function GymDashboard() {
   const [undo, setUndo] = useState<
     | { kind: "logged"; sessionId: string; entry: GymSessionEntry }
     | { kind: "deleted"; removed: RemovedEntry }
+    | { kind: "cardio"; id: string }
+    | { kind: "cardioDeleted"; removed: { entry: import("@/lib/store").GymCardio; index: number } }
+    | { kind: "edited"; sessionId: string; entryIndex: number; previous: GymSessionEntry }
     | null
   >(null);
+  const [editingKey, setEditingKey] = useState<string | null>(null);
+  const [cardioForm, setCardioForm] = useState({ kind: "treadmill", minutes: "", km: "", kcal: "" });
 
   const submitQuick = (e: React.FormEvent) => {
     e.preventDefault();
-    const parsed = parseQuickLog(quick);
+    const cardio = parseCardioQuick(quick);
+    if (cardio) {
+      const id = uid();
+      patch((s) => { s.gym.cardio.push({ id, date: todayKey, ...cardio }); return s; });
+      setQuick("");
+      setUndo({ kind: "cardio", id });
+      setQuickMsg(`Logged ${cardio.label} ${cardioSummary({ id, date: todayKey, ...cardio })} — engine work counts.`);
+      if (cardio.kind !== "swimming" && cardio.kind !== "custom")
+        setPulse({ group: "legs", nonce: Date.now() });
+      return;
+    }
+    const parsed = parseQuickLog(quick, unit);
     if (!parsed) {
-      setQuickMsg("Try: leg press 150 x 12 x 3 — exercise, weight × reps × sets.");
+      setQuickMsg("Try: leg press 150 x 12 x 3 — or cardio: treadmill 20 min, cycle 30 min 8 km.");
       setUndo(null);
       return;
     }
@@ -138,8 +166,8 @@ export default function GymDashboard() {
     setUndo({ kind: "logged", sessionId, entry });
     const primary = groupsForExercise(parsed.exercise, gym.customExercises)[0] ?? parsed.groups[0];
     setQuickMsg(primary
-      ? `Logged ${parsed.exercise} ${entrySummary(entry)} — ${GROUP_LABEL[primary].toLowerCase()} lit.`
-      : `Logged ${parsed.exercise} ${entrySummary(entry)}. (No muscle group matched that name yet.)`);
+      ? `Logged ${parsed.exercise} ${entrySummary(entry, unit)} — ${GROUP_LABEL[primary].toLowerCase()} lit.`
+      : `Logged ${parsed.exercise} ${entrySummary(entry, unit)}. (No muscle group matched that name yet.)`);
     if (primary) setPulse({ group: primary, nonce: Date.now() });
   };
 
@@ -151,23 +179,36 @@ export default function GymDashboard() {
       return s;
     });
     setUndo({ kind: "deleted", removed });
-    setQuickMsg(`Deleted ${removed.entry.exercise} ${entrySummary(removed.entry)}.`);
+    setQuickMsg(`Deleted ${removed.entry.exercise} ${entrySummary(removed.entry, unit)}.`);
   };
 
   const doUndo = () => {
     if (!undo) return;
+    if (undo.kind === "cardio") {
+      patch((s) => { s.gym.cardio = s.gym.cardio.filter((c) => c.id !== undo.id); return s; });
+      setQuickMsg("Removed cardio entry.");
+    } else if (undo.kind === "cardioDeleted") {
+      patch((s) => { s.gym.cardio = restoreCardio(s.gym.cardio, undo.removed); return s; });
+      setQuickMsg("Restored cardio entry.");
+    } else if (undo.kind === "edited") {
+      patch((s) => {
+        s.gym.sessions = editEntrySets(s.gym.sessions, undo.sessionId, undo.entryIndex, undo.previous.sets).sessions;
+        return s;
+      });
+      setQuickMsg("Sets restored to previous numbers.");
+    } else
     if (undo.kind === "logged") {
       patch((s) => {
         s.gym.sessions = removeMatchingEntry(s.gym.sessions, undo.sessionId, undo.entry).sessions;
         return s;
       });
-      setQuickMsg(`Removed ${undo.entry.exercise} ${entrySummary(undo.entry)}.`);
+      setQuickMsg(`Removed ${undo.entry.exercise} ${entrySummary(undo.entry, unit)}.`);
     } else {
       patch((s) => {
         s.gym.sessions = restoreEntry(s.gym.sessions, undo.removed);
         return s;
       });
-      setQuickMsg(`Restored ${undo.removed.entry.exercise} ${entrySummary(undo.removed.entry)}.`);
+      setQuickMsg(`Restored ${undo.removed.entry.exercise} ${entrySummary(undo.removed.entry, unit)}.`);
     }
     setUndo(null);
   };
@@ -196,6 +237,26 @@ export default function GymDashboard() {
       patch((s) => { startFreestyleSession(s.gym, todayKey, Date.now(), uid); return s; });
     router.push("/gym/session");
   };
+
+  const submitCardio = (e: React.FormEvent) => {
+    e.preventDefault();
+    const minutes = Math.round(parseFloat(cardioForm.minutes));
+    if (!(minutes >= 1 && minutes <= 1440)) { setQuickMsg("Cardio needs minutes, e.g. 20."); return; }
+    const kind = CARDIO_KINDS.find((k) => k.key === cardioForm.kind) ?? CARDIO_KINDS[0];
+    const km = parseFloat(cardioForm.km), kcal = parseFloat(cardioForm.kcal);
+    const entry = {
+      id: uid(), date: todayKey, kind: kind.key, label: kind.label, minutes,
+      ...(km > 0 ? { distanceKm: Math.round(km * 100) / 100 } : {}),
+      ...(kcal > 0 ? { calories: Math.round(kcal) } : {}),
+    };
+    patch((s) => { s.gym.cardio.push(entry); return s; });
+    setCardioForm({ ...cardioForm, minutes: "", km: "", kcal: "" });
+    setUndo({ kind: "cardio", id: entry.id });
+    setQuickMsg(`Logged ${kind.label} ${cardioSummary(entry)} — engine work counts.`);
+    if (kind.leg) setPulse({ group: "legs", nonce: Date.now() });
+  };
+  const todaysCardio = gym.cardio.filter((c) => c.date === todayKey);
+  const weekCardio = weeklyCardio(gym.cardio, todayKey);
 
   const todaysEntries = gym.sessions
     .filter((s) => s.date === todayKey)
@@ -234,7 +295,7 @@ export default function GymDashboard() {
       )}
 
       <div>
-        <MuscleScene glow={glow} pulse={pulse} />
+        <MuscleScene glow={glow} pulse={pulse} defaultView={gym.settings.modelView ?? "front"} />
       </div>
 
       <div className="gym-bodylit" data-gym-reveal aria-label={`Body ${bodyLit} percent lit this week`}>
@@ -357,7 +418,7 @@ export default function GymDashboard() {
             id="gym-quick-input"
             value={quick}
             onChange={(e) => setQuick(e.target.value)}
-            placeholder="leg press 150 x 12 x 3"
+            placeholder={unit === "lb" ? "leg press 330 x 12 x 3 (lb)" : "leg press 150 x 12 x 3"}
             autoComplete="off"
             inputMode="text"
           />
@@ -373,6 +434,46 @@ export default function GymDashboard() {
         )}
       </form>
 
+      <form className="gym-cardio" data-gym-reveal onSubmit={submitCardio} aria-label="Log cardio">
+        <label className="gym-quick-label" htmlFor="gym-cardio-kind">
+          Cardio {weekCardio.minutes > 0 ? `· ${weekCardio.minutes} min this week` : ""}
+        </label>
+        <div className="gym-cardio-row">
+          <select id="gym-cardio-kind" value={cardioForm.kind}
+            onChange={(e) => setCardioForm({ ...cardioForm, kind: e.target.value })}>
+            {CARDIO_KINDS.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
+          </select>
+          <input inputMode="numeric" placeholder="min" aria-label="Cardio minutes"
+            value={cardioForm.minutes}
+            onChange={(e) => setCardioForm({ ...cardioForm, minutes: e.target.value })} />
+          <input inputMode="decimal" placeholder="km" aria-label="Cardio distance km (optional)"
+            value={cardioForm.km}
+            onChange={(e) => setCardioForm({ ...cardioForm, km: e.target.value })} />
+          <input inputMode="numeric" placeholder="kcal" aria-label="Cardio calories (optional)"
+            value={cardioForm.kcal}
+            onChange={(e) => setCardioForm({ ...cardioForm, kcal: e.target.value })} />
+          <button className="gym-btn" type="submit">Log</button>
+        </div>
+        {todaysCardio.length > 0 && (
+          <ul className="gym-cardio-today">
+            {todaysCardio.map((c) => (
+              <li key={c.id}>
+                <span>🏃 {c.label} · {cardioSummary(c)}</span>
+                <button type="button" className="gym-delete"
+                  aria-label={`Delete ${c.label} ${cardioSummary(c)}`}
+                  onClick={() => {
+                    const { removed } = removeCardio(gym.cardio, c.id);
+                    if (!removed) return;
+                    patch((st) => { st.gym.cardio = removeCardio(st.gym.cardio, c.id).cardio; return st; });
+                    setUndo({ kind: "cardioDeleted", removed });
+                    setQuickMsg(`Deleted ${c.label} ${cardioSummary(c)}.`);
+                  }}>✕</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </form>
+
       {todaysEntries.length > 0 && (
         <section className="gym-today-log" data-gym-reveal aria-label="Today's log">
           <h2>Today&rsquo;s log</h2>
@@ -382,18 +483,39 @@ export default function GymDashboard() {
                 <div>
                   <strong>{entry.exercise}</strong>
                   <span className="gym-note">
-                    {entrySummary(entry)}
+                    {entrySummary(entry, unit)}
                     {sessionTitle !== "Quick log" ? ` · ${sessionTitle}` : ""}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  className="gym-delete"
-                  aria-label={`Delete ${entry.exercise} ${entrySummary(entry)}`}
-                  onClick={() => deleteEntry(sessionId, entryIndex)}
-                >
-                  ✕
-                </button>
+                <span className="gym-today-actions">
+                  <button type="button" className="gym-undo"
+                    aria-label={`Edit ${entry.exercise} sets`}
+                    onClick={() => setEditingKey(editingKey === `${sessionId}-${entryIndex}` ? null : `${sessionId}-${entryIndex}`)}>
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    className="gym-delete"
+                    aria-label={`Delete ${entry.exercise} ${entrySummary(entry, unit)}`}
+                    onClick={() => deleteEntry(sessionId, entryIndex)}
+                  >
+                    ✕
+                  </button>
+                </span>
+                {editingKey === `${sessionId}-${entryIndex}` && (
+                  <EntryEditor entry={entry} unit={unit}
+                    onCancel={() => setEditingKey(null)}
+                    onSave={(sets) => {
+                      const { previous } = editEntrySets(gym.sessions, sessionId, entryIndex, sets);
+                      patch((st) => {
+                        st.gym.sessions = editEntrySets(st.gym.sessions, sessionId, entryIndex, sets).sessions;
+                        return st;
+                      });
+                      setEditingKey(null);
+                      if (previous) setUndo({ kind: "edited", sessionId, entryIndex, previous });
+                      setQuickMsg(`Updated ${entry.exercise} sets.`);
+                    }} />
+                )}
               </li>
             ))}
           </ul>
@@ -410,7 +532,7 @@ export default function GymDashboard() {
         </div>
         <div className="gym-card" data-gym-reveal>
           <small>Heaviest set</small>
-          <div className="gym-big">{topSetKg ? `${topSetKg} kg` : "—"}</div>
+          <div className="gym-big">{topSetKg ? fmtWeight(topSetKg, unit) : "—"}</div>
           <div className="gym-note">
             {topSetKg ? "Your strongest logged set so far." : "Log a set and your top plate appears here."}
           </div>
@@ -424,7 +546,7 @@ export default function GymDashboard() {
         </div>
         <div className="gym-card" data-gym-reveal>
           <small>Body weight</small>
-          <div className="gym-big">{latestWeight ? `${latestWeight.kg} kg` : "—"}</div>
+          <div className="gym-big">{latestWeight ? fmtWeight(latestWeight.kg, unit) : "—"}</div>
           <div className="gym-note">
             {latestWeight ? `Logged ${latestWeight.date} · ` : "Not logged yet · "}
             <Link href="/gym/progress">Progress</Link>
@@ -466,6 +588,10 @@ export default function GymDashboard() {
         )}
       </section>
 
+      <p className="gym-note" data-gym-reveal>
+        Units ({unit}), rest timer ({gym.settings.restSeconds}s) and model
+        view live in <Link href="/gym/progress#gym-settings">Forge settings</Link>.
+      </p>
       <p className="gym-credit">
         Anatomy model: human-muscle-rig © 2026 Robin Neubauer, CC BY 4.0,
         adapted from BodyParts3D (© The Database Center for Life Science).
