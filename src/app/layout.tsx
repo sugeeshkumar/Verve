@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import PlannerProvider from "@/components/planner/PlannerProvider";
-import AppShell from "@/components/shell/AppShell";
 
 export const metadata: Metadata = {
   title: "Verve — Grow at your own pace",
@@ -23,9 +22,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
-        <PlannerProvider>
-          <AppShell>{children}</AppShell>
-        </PlannerProvider>
+        {/* Root layout (Phase G0): provider/theme/data-safety only.
+            Each experience brings its own shell — (hub) uses AppShell,
+            mini-apps like /gym use theirs. */}
+        <PlannerProvider>{children}</PlannerProvider>
       </body>
     </html>
   );
