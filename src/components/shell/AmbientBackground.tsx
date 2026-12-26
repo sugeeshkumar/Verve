@@ -74,6 +74,9 @@ export default function AmbientBackground() {
     };
 
     const onPointerDown = (e: PointerEvent) => {
+      // Petals are desktop-mouse only: on touch they fired at the start
+      // of every scroll and disturbed Sugeesh (2026-12-26).
+      if (e.pointerType !== "mouse") return;
       const target = e.target as HTMLElement | null;
       // Controls keep their own feedback; petals are for the background
       // and card surfaces.

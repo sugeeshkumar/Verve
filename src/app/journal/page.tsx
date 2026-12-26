@@ -1,2 +1,2 @@
-import JournalView from "@/features/journal/JournalView";
-export default function Page() { return <JournalView />; }
+import NotebookView from "@/features/journal/NotebookView";
+export default function Page() { return <NotebookView />; }

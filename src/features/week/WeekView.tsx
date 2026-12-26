@@ -11,6 +11,7 @@ import {
   SectionHeading, fmtDate,
 } from "@/components/ui/primitives";
 import { addDays, doneCount, fromKey, habitConsistency, heatLevel, toKey } from "@/lib/store";
+import CalendarBoard from "./CalendarBoard";
 
 function mondayOf(key: string) {
   const d = fromKey(key);
@@ -96,7 +97,9 @@ export default function WeekView() {
 
   return (
     <>
-      <PageHeading eyebrow="Week" title="The week at a glance" sub="Patterns, not pressure." />
+      <PageHeading eyebrow="Calendar" title="Your days, gently planned" sub="Patterns, not pressure." />
+
+      <Reveal><CalendarBoard /></Reveal>
 
       <nav className="day-nav" aria-label="Choose week">
         <Button variant="ghost" onClick={() => setMonday(addDays(monday, -7))}>← Previous week</Button>

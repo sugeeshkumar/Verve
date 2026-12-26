@@ -61,7 +61,19 @@ export interface Plan {
   repeatYearly?: boolean; // Phase E, additive (birthdays, anniversaries)
 }
 export interface QuickTask { id: string; title: string; done: boolean; }
+export interface CalEvent {
+  id: string; title: string; date: string; // YYYY-MM-DD
+  startMin: number;      // minutes from midnight
+  durationMin: number;
+  color?: string;        // palette id (lib/calendar.ts)
+  done?: boolean;
+}
 
+export interface Note {
+  id: string; title: string; body: string;
+  createdAt: string; updatedAt: string; // ISO timestamps
+  date?: string; // optional day-note link YYYY-MM-DD
+}
 export interface Settings {
   name: string;
   themeMode: "auto" | "fixed";
@@ -81,6 +93,8 @@ export interface PlannerState {
   skills: Skill[]; // v2
   plans: Plan[]; // v2
   quickTasks: QuickTask[]; // v2, additive — older data loads with []
+  events: CalEvent[]; // Calendar phase, additive — older data loads with []
+  notes: Note[]; // Notebook phase, additive — older data loads with []
 }
 
 export const STORAGE_KEY = "cozy-planner-v1";
@@ -105,7 +119,7 @@ export const defaultState = (): PlannerState => ({
     { id: uid(), name: "Tidy one small thing", icon: "🧺", xp: 5 },
     { id: uid(), name: "No phone before bed", icon: "🌙", xp: 10 },
   ],
-  days: {}, goals: [], books: [], money: [], skills: [], plans: [], quickTasks: [],
+  days: {}, goals: [], books: [], money: [], skills: [], plans: [], quickTasks: [], events: [], notes: [],
 });
 
 // ── validation + migration ───────────────────────────────────────────────────
@@ -249,10 +263,37 @@ export function validateAndMigrate(input: unknown): ValidationResult {
       quickTasks.push({ id: t.id, title: t.title, done: t.done === true });
   }
 
+  const events: CalEvent[] = [];
+  if (Array.isArray(input.events)) for (const e of input.events) {
+    if (isObj(e) && isStr(e.id) && isStr(e.title) && e.title.trim() && isStr(e.date)) {
+      events.push({
+        id: e.id, title: e.title, date: e.date,
+        startMin: isNum(e.startMin) ? Math.min(1439, Math.max(0, Math.round(e.startMin))) : 540,
+        durationMin: isNum(e.durationMin) ? Math.min(720, Math.max(15, Math.round(e.durationMin))) : 60,
+        ...(isStr(e.color) ? { color: e.color } : {}),
+        ...(e.done === true ? { done: true } : {}),
+      });
+    }
+  }
+
+  const notes: Note[] = [];
+  if (Array.isArray(input.notes)) for (const n of input.notes) {
+    if (isObj(n) && isStr(n.id) && (isStr(n.title) || isStr(n.body))) {
+      notes.push({
+        id: n.id,
+        title: isStr(n.title) ? n.title : "",
+        body: isStr(n.body) ? n.body : "",
+        createdAt: isStr(n.createdAt) ? n.createdAt : new Date(0).toISOString(),
+        updatedAt: isStr(n.updatedAt) ? n.updatedAt : (isStr(n.createdAt) ? n.createdAt : new Date(0).toISOString()),
+        ...(isStr(n.date) && n.date ? { date: n.date } : {}),
+      });
+    }
+  }
+
   if (errors.length) return { ok: false, errors };
   return {
     ok: true, migratedFrom: version,
-    state: { version: 2, settings, habits, days, goals, books, money, skills, plans, quickTasks },
+    state: { version: 2, settings, habits, days, goals, books, money, skills, plans, quickTasks, events, notes },
   };
 }
 
