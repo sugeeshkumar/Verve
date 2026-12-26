@@ -13,27 +13,5 @@
       "type": "image/svg+xml",
       "purpose": "any"
     }
-  ],
-  "shortcuts": [
-    {
-      "name": "Add a glass of water",
-      "short_name": "Water +1",
-      "url": "/?quick=water"
-    },
-    {
-      "name": "Tick next habit",
-      "short_name": "Habit \u2713",
-      "url": "/?quick=habit"
-    },
-    {
-      "name": "Open Calendar",
-      "short_name": "Calendar",
-      "url": "/week"
-    },
-    {
-      "name": "Open Notebook",
-      "short_name": "Notebook",
-      "url": "/journal"
-    }
   ]
 }
