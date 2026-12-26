@@ -9,7 +9,7 @@
 // All existing book data and behaviours are preserved; new fields
 // (spineColor, pages, currentPage, finishedAt) are additive/optional.
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePlanner } from "@/components/planner/PlannerProvider";
 import { Button, Card, ProgressBar, Reveal, SectionHeading } from "@/components/ui/primitives";
 import { uid, type Book } from "@/lib/store";
@@ -113,6 +113,16 @@ export default function Bookshelf() {
     setOpenId(openId === id ? null : id);
   };
 
+  // The detail panel renders below all three shelves, often off-screen
+  // on a phone — tapping a book looked like nothing happened. Bring the
+  // panel into view whenever a book opens.
+  const detailRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!openId || !detailRef.current) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    detailRef.current.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  }, [openId]);
+
   const update = (id: string, fn: (book: Book) => void) =>
     patch((s) => {
       const book = s.books.find((x) => x.id === id);
@@ -207,7 +217,7 @@ export default function Bookshelf() {
         </div>
 
         {open && (
-          <div className="book-detail-panel">
+          <div className="book-detail-panel" ref={detailRef}>
             <div className="book-detail-preview" aria-hidden="true">
               <span
                 className="reading-cover large"

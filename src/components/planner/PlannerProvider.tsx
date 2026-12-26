@@ -105,6 +105,18 @@ export default function PlannerProvider({ children }: { children: ReactNode }) {
   const todayKey = plannerDate(now);
   const hour = previewHour ?? now.getHours();
 
+  // Midnight rollover while the app stays open: if the user was viewing
+  // "today", follow the day forward — otherwise habit ticks after
+  // midnight would land on yesterday. A deliberately chosen past date
+  // is left alone.
+  const prevTodayRef = useRef(todayKey);
+  useEffect(() => {
+    if (prevTodayRef.current !== todayKey) {
+      setSelectedDate((sel) => (sel === prevTodayRef.current ? todayKey : sel));
+      prevTodayRef.current = todayKey;
+    }
+  }, [todayKey]);
+
   const value = useMemo<PlannerContextValue | null>(() => {
     if (!state) return null;
     const theme: ThemeId =
