@@ -416,6 +416,25 @@ a.gym-undo { border-radius: 14px; text-decoration: none; }
   background-position: 0 0, 0 0, 0 0, 59px 24px, 0 0;
   background-size: auto, auto, auto, 118px 49px, auto;
 }
+/* Sugeesh's red/black wave, trial backdrop: heavily darkened so forge
+   text contrast is untouched, slow drift, static under reduced-motion,
+   dimmer in the logger (calm). Sits over brick, under spotlight. */
+.gym-wave {
+  position: absolute; inset: -6%;
+  background:
+    linear-gradient(180deg, rgba(8,9,12,.86), rgba(8,9,12,.62) 42%, rgba(8,9,12,.92)),
+    url("/gym-forge-wave.jpg") center 38% / cover no-repeat;
+  opacity: .55;
+  filter: saturate(1.05);
+  animation: gym-wave-drift 26s ease-in-out infinite alternate;
+  will-change: transform;
+}
+@keyframes gym-wave-drift {
+  from { transform: scale(1) translateY(0); }
+  to   { transform: scale(1.06) translateY(-1.6%); }
+}
+[data-forge="calm"] .gym-wave { opacity: .3; animation: none; }
+@media (prefers-reduced-motion: reduce) { .gym-wave { animation: none; } }
 .gym-spotlight {
   position: absolute; left: 50%; top: -12vh; width: min(110vw, 900px); height: 95vh;
   transform: translateX(-50%);
@@ -501,6 +520,8 @@ a.gym-undo { border-radius: 14px; text-decoration: none; }
   background:
     radial-gradient(72% 58% at 50% 30%, rgba(255, 214, 160, .14), transparent 70%),
     radial-gradient(90% 34% at 50% 104%, rgba(255, 106, 26, .34), transparent 68%),
+    linear-gradient(180deg, rgba(10,12,15,.78), rgba(10,12,15,.55) 45%, rgba(10,12,15,.92)),
+    url("/gym-forge-wave.jpg") center 42% / cover no-repeat,
     linear-gradient(180deg, rgba(26,30,37,.88), rgba(10,12,15,.94));
   box-shadow: 0 34px 80px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,255,255,.06),
     inset 0 -60px 90px rgba(255, 106, 26, .1);

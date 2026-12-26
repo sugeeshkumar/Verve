@@ -97,6 +97,9 @@ export default function GymShell({ children }: { children: ReactNode }) {
     <div data-theme={theme} data-app="gym" data-forge={calm ? "calm" : "full"}>
       <div className="gym-backdrop" aria-hidden="true">
         <div className="gym-brick" />
+        {/* User-provided abstract red/black wave (public/gym-forge-wave.jpg,
+            1200×675, optimised to ~38 KB), blended dim into the forge. */}
+        <div className="gym-wave" />
         <div className="gym-spotlight" />
         <div className="gym-floor-glow" />
         <div className="gym-vignette" />
