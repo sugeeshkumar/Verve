@@ -5,7 +5,7 @@
 // strictly beats the previous best; first-ever logging is not a PR).
 
 import type {
-  GymBodyWeight, GymCustomExercise, GymGoal, GymSession,
+  GymBodyWeight, GymCardio, GymCustomExercise, GymGoal, GymSession,
 } from "@/lib/store";
 import {
   MUSCLE_GROUPS, addDaysKey, groupsForExercise, weekStartKey, weeklySets,
@@ -268,7 +268,8 @@ export interface HeatCell {
 /** GitHub-style consistency grid: `weeks` columns Mon..Sun ending with
  *  the current week. Cells after today are flagged future. */
 export function heatmap(
-  sessions: GymSession[], todayKey: string, weeks = 12
+  sessions: GymSession[], todayKey: string, weeks = 12,
+  cardio: GymCardio[] = []
 ): HeatCell[][] {
   const firstMonday = addDaysKey(weekStartKey(todayKey), -7 * (weeks - 1));
   const byDate = new Map<string, { sets: number; sessions: number }>();
@@ -278,6 +279,12 @@ export function heatmap(
     cur.sets += s.entries.reduce(
       (n, e) => n + e.sets.filter((x) => x.done).length, 0);
     byDate.set(s.date, cur);
+  }
+  for (const c of cardio) {
+    const cur = byDate.get(c.date) ?? { sets: 0, sessions: 0 };
+    cur.sessions++;
+    cur.sets += Math.max(1, Math.round(c.minutes / 10)); // cardio day lights up
+    byDate.set(c.date, cur);
   }
   return Array.from({ length: weeks }, (_, w) =>
     Array.from({ length: 7 }, (_, d) => {
@@ -302,8 +309,8 @@ export interface Streaks {
   sessionsThisWeek: number;
 }
 
-export function streaks(sessions: GymSession[], todayKey: string): Streaks {
-  const days = [...new Set(sessions.map((s) => s.date))].sort();
+export function streaks(sessions: GymSession[], todayKey: string, cardio: GymCardio[] = []): Streaks {
+  const days = [...new Set([...sessions.map((s) => s.date), ...cardio.map((c) => c.date)])].sort();
   const daySet = new Set(days);
   let longest = 0, run = 0;
   for (let i = 0; i < days.length; i++) {
@@ -394,8 +401,16 @@ export function goalProgress(
   if (kind === "exercise") {
     const key = goal.exerciseId ?? `name:${norm(goal.exerciseName ?? goal.title)}`;
     const board = prBoard(sessions);
+    const goalName = norm(goal.exerciseName ?? "");
     const pr = board.find((p) => p.key === key)
-      ?? board.find((p) => norm(p.name) === norm(goal.exerciseName ?? ""));
+      ?? board.find((p) => norm(p.name) === goalName)
+      // Quick logs say "Bench", library says "BB Bench Press" — match
+      // when one name's words are a subset of the other's.
+      ?? board.find((p) => {
+        const a = norm(p.name).split(" "), b = goalName.split(" ");
+        return b.length > 0 && (b.every((w) => a.includes(w))
+          || a.every((w) => b.includes(w)));
+      });
     const current = pr?.bestWeight?.kg ?? 0;
     return {
       current, derived: true,

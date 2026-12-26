@@ -11,9 +11,13 @@ import Link from "next/link";
 import { usePlanner } from "@/components/planner/PlannerProvider";
 import { uid, type GymGoal, type GymGoalKind } from "@/lib/store";
 import {
-  GROUP_LABEL, MUSCLE_GROUPS, entrySummary, removeEntryAt, restoreEntry,
-  type MuscleGroup,
+  GROUP_LABEL, MUSCLE_GROUPS, editEntrySets, entrySummary, removeEntryAt,
+  restoreEntry, type MuscleGroup,
 } from "./muscles";
+import EntryEditor from "./EntryEditor";
+import {
+  cardioSummary, cardioWeeklyTrend, removeCardio, restoreCardio, weeklyCardio,
+} from "./cardio";
 import { EXERCISE_LIBRARY } from "./library";
 import {
   bodyWeightSummary, exerciseSeries, goalProgress, heatmap, historyList,
@@ -124,6 +128,7 @@ export default function GymProgress() {
   const gym = state.gym;
   const unit = gym.settings.units;
   const [undo, setUndo] = useState<{ msg: string; run: () => void } | null>(null);
+  const [editingEntry, setEditingEntry] = useState<string | null>(null);
   const [openSessions, setOpenSessions] = useState<Set<string>>(new Set());
   const [pickedExercise, setPickedExercise] = useState<string | null>(null);
   const [trendGroup, setTrendGroup] = useState<MuscleGroup>("legs");
@@ -137,8 +142,8 @@ export default function GymProgress() {
   const trend = useMemo(
     () => weeklyTrend(gym.sessions, todayKey, 8, gym.customExercises),
     [gym.sessions, todayKey, gym.customExercises]);
-  const heat = useMemo(() => heatmap(gym.sessions, todayKey, 12), [gym.sessions, todayKey]);
-  const streak = useMemo(() => streaks(gym.sessions, todayKey), [gym.sessions, todayKey]);
+  const heat = useMemo(() => heatmap(gym.sessions, todayKey, 12, gym.cardio), [gym.sessions, gym.cardio, todayKey]);
+  const streak = useMemo(() => streaks(gym.sessions, todayKey, gym.cardio), [gym.sessions, gym.cardio, todayKey]);
   const bw = useMemo(() => bodyWeightSummary(gym.bodyWeight), [gym.bodyWeight]);
 
   const exerciseKey = pickedExercise ?? trained[0]?.key ?? null;
@@ -669,6 +674,62 @@ export default function GymProgress() {
         </form>
       </section>
 
+
+      {/* Cardio */}
+      <section className="gym-section" aria-label="Cardio">
+        <h2>Cardio</h2>
+        {gym.cardio.length ? (
+          <>
+            <p className="gym-note">
+              {weeklyCardio(gym.cardio, todayKey).minutes} min this week
+              {weeklyCardio(gym.cardio, todayKey).distanceKm
+                ? ` · ${weeklyCardio(gym.cardio, todayKey).distanceKm} km` : ""}
+              {" "}· counts toward streaks and day score, never inflates strength sets.
+            </p>
+            <div className="gym-bars" aria-label="Weekly cardio minutes">
+              {cardioWeeklyTrend(gym.cardio, todayKey).map((w) => {
+                const max = Math.max(60, ...cardioWeeklyTrend(gym.cardio, todayKey).map((x) => x.minutes));
+                return (
+                  <div className="gym-bar-col" key={w.weekStart}>
+                    <span className="gym-bar-value">{w.minutes || ""}</span>
+                    <span className="gym-bar-track">
+                      <span className="gym-bar-fill" style={{ height: `${(w.minutes / max) * 100}%` }} />
+                    </span>
+                    <span className="gym-bar-label">{fmtDate(w.weekStart)}</span>
+                  </div>
+                );
+              })}
+            </div>
+            <ul className="gym-plan-list">
+              {[...gym.cardio].reverse().slice(0, 20).map((c) => (
+                <li key={c.id}>
+                  <span className="gym-plan-main">
+                    <strong>🏃 {c.label}</strong>
+                    <span className="gym-note gym-block">{fmtDateYear(c.date)} · {cardioSummary(c)}</span>
+                  </span>
+                  <button type="button" className="gym-delete"
+                    aria-label={`Delete ${c.label} ${cardioSummary(c)}`}
+                    onClick={() => {
+                      const { removed } = removeCardio(gym.cardio, c.id);
+                      if (!removed) return;
+                      patch((st) => { st.gym.cardio = removeCardio(st.gym.cardio, c.id).cardio; return st; });
+                      setUndo({
+                        msg: `Deleted ${c.label} ${cardioSummary(c)}.`,
+                        run: () => patch((st) => { st.gym.cardio = restoreCardio(st.gym.cardio, removed); return st; }),
+                      });
+                    }}>✕</button>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <div className="gym-empty">
+            No cardio yet. Log it on <Link href="/gym">Today</Link> — type
+            “treadmill 20 min” or use the cardio form.
+          </div>
+        )}
+      </section>
+
       {/* History */}
       <section className="gym-section" aria-label="Workout history">
         <h2>History</h2>
@@ -714,9 +775,36 @@ export default function GymProgress() {
                                   .join(" · ") || entrySummary(entry, unit)}
                               </span>
                             </span>
-                            <button type="button" className="gym-delete"
-                              aria-label={`Delete ${entry.exercise} from ${s.title}`}
-                              onClick={() => deleteEntry(s.id, entryIndex)}>✕</button>
+                            <span className="gym-today-actions">
+                              <button type="button" className="gym-undo"
+                                aria-label={`Edit ${entry.exercise} sets`}
+                                onClick={() => setEditingEntry(
+                                  editingEntry === `${s.id}-${entryIndex}` ? null : `${s.id}-${entryIndex}`)}>
+                                Edit
+                              </button>
+                              <button type="button" className="gym-delete"
+                                aria-label={`Delete ${entry.exercise} from ${s.title}`}
+                                onClick={() => deleteEntry(s.id, entryIndex)}>✕</button>
+                            </span>
+                            {editingEntry === `${s.id}-${entryIndex}` && (
+                              <EntryEditor entry={entry} unit={unit}
+                                onCancel={() => setEditingEntry(null)}
+                                onSave={(sets) => {
+                                  const { previous } = editEntrySets(gym.sessions, s.id, entryIndex, sets);
+                                  patch((st) => {
+                                    st.gym.sessions = editEntrySets(st.gym.sessions, s.id, entryIndex, sets).sessions;
+                                    return st;
+                                  });
+                                  setEditingEntry(null);
+                                  if (previous) setUndo({
+                                    msg: `Updated ${entry.exercise} sets — PRs and charts recomputed.`,
+                                    run: () => patch((st) => {
+                                      st.gym.sessions = editEntrySets(st.gym.sessions, s.id, entryIndex, previous.sets).sessions;
+                                      return st;
+                                    }),
+                                  });
+                                }} />
+                            )}
                           </li>
                         ))}
                       </ul>

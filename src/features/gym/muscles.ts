@@ -6,7 +6,7 @@
 // skinned mesh; each structure owns a palette UV cell (u = cell/512).
 // CELL_CODES maps cell → training group / layer for the glow shader.
 
-import type { GymCustomExercise, GymSession, GymSessionEntry } from "@/lib/store";
+import type { GymCustomExercise, GymSession, GymSessionEntry, GymSetLog } from "@/lib/store";
 import { matchLibraryExercise } from "./library.ts";
 import { displayToKg, fmtWeight, type WeightUnit } from "./units.ts";
 
@@ -160,8 +160,10 @@ export function dayScore(input: {
   water: number; waterGoal: number;
   sleepMinutes: number | null;
   habitsDone: number; habitsTotal: number;
+  cardioMinutes?: number; // 60 min cardio = full training portion
 }): number {
-  const training = Math.min(1, input.setsToday / 12) * 40;
+  const training = Math.min(1,
+    input.setsToday / 12 + (input.cardioMinutes ?? 0) / 60) * 40;
   const water = input.waterGoal > 0 ? Math.min(1, input.water / input.waterGoal) * 20 : 0;
   const sleep = input.sleepMinutes ? Math.min(1, input.sleepMinutes / 480) * 20 : 0;
   const habits = input.habitsTotal > 0 ? (input.habitsDone / input.habitsTotal) * 20 : 0;
@@ -290,4 +292,48 @@ export function setsLeftToday(
     done += Math.min(logged, ex.sets);
   }
   return { planned, done, left: Math.max(0, planned - done) };
+}
+
+// ── editing past set numbers ─────────────────────────────────────────
+/** Validate edited sets: ≥1 set, reps 1..1000, weight 0..1000 kg
+ *  (0 = bodyweight). Returns cleaned sets or an error message. */
+export function validateEditedSets(
+  sets: GymSetLog[]
+): { ok: true; sets: GymSetLog[] } | { ok: false; error: string } {
+  if (!sets.length) return { ok: false, error: "Keep at least one set — or delete the entry." };
+  if (sets.length > 20) return { ok: false, error: "At most 20 sets per exercise." };
+  const clean: GymSetLog[] = [];
+  for (let i = 0; i < sets.length; i++) {
+    const s = sets[i];
+    if (!Number.isFinite(s.reps) || s.reps < 1 || s.reps > 1000)
+      return { ok: false, error: `Set ${i + 1}: reps must be 1–1000.` };
+    if (!Number.isFinite(s.weightKg) || s.weightKg < 0 || s.weightKg > 1000)
+      return { ok: false, error: `Set ${i + 1}: weight must be 0–1000 kg.` };
+    clean.push({
+      reps: Math.round(s.reps),
+      weightKg: Math.round(s.weightKg * 100) / 100,
+      done: s.done !== false,
+    });
+  }
+  return { ok: true, sets: clean };
+}
+
+/** Replace one entry's sets. Derived stats (PRs/charts/glow/score)
+ *  recompute from sessions, so they follow automatically. Returns the
+ *  previous entry for an Undo affordance. */
+export function editEntrySets(
+  sessions: GymSession[], sessionId: string, entryIndex: number,
+  sets: GymSetLog[]
+): { sessions: GymSession[]; previous: GymSessionEntry | null } {
+  const v = validateEditedSets(sets);
+  if (!v.ok) return { sessions, previous: null };
+  let previous: GymSessionEntry | null = null;
+  const next = sessions.map((s) => {
+    if (s.id !== sessionId || !s.entries[entryIndex]) return s;
+    previous = cloneEntry(s.entries[entryIndex]);
+    const entries = s.entries.map((e, i) =>
+      i === entryIndex ? { ...cloneEntry(e), sets: v.sets } : e);
+    return { ...s, entries };
+  });
+  return { sessions: previous ? next : sessions, previous };
 }
