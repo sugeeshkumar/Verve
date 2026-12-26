@@ -1,21 +1,27 @@
 "use client";
 
-// GymDashboard — /gym home (prototype). Honest empty states: stats come
-// only from real logged data in state.gym; nothing is faked. The 3D
-// barbell hero is lazy-loaded so Three.js ships only on Gym routes.
-// Starter routines are created only when Sugeesh taps the button.
+// GymDashboard — /gym home. Real 3D anatomical muscle model hero
+// (human-muscle-rig, CC BY 4.0 — NOTICE.md), lazy-loaded so Three.js
+// and the model ship only on Gym routes. Muscles glow ember from real
+// logged weekly sets; skipped groups stay dark. Day score, next
+// muscle, week body-by-body and quick-type logging follow the
+// fitness-planner reel experience. Honest empty states throughout.
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
 import { usePlanner } from "@/components/planner/PlannerProvider";
 import { uid } from "@/lib/store";
+import {
+  GROUP_LABEL, dayScore, glowFor, nextMuscle, parseQuickLog, setsOnDay,
+  weekByBody, weeklySets, type MuscleGroup,
+} from "./muscles";
 
-const BarbellScene = dynamic(() => import("./BarbellScene"), {
+const MuscleScene = dynamic(() => import("./MuscleScene"), {
   ssr: false,
   loading: () => (
-    <div className="gym-scene" aria-hidden="true">
-      <div className="gym-plate-fallback"><span>🏋️</span></div>
+    <div className="gym-scene gym-scene-tall" aria-hidden="true">
+      <span className="gym-scene-loading">Loading anatomy…</span>
     </div>
   ),
 });
@@ -27,7 +33,7 @@ const STARTERS = [
 ];
 
 export default function GymDashboard() {
-  const { state, patch } = usePlanner();
+  const { state, patch, todayKey } = usePlanner();
   const rootRef = useRef<HTMLDivElement>(null);
   const gym = state.gym;
 
@@ -52,6 +58,52 @@ export default function GymDashboard() {
   const lastSession = [...gym.sessions].sort((a, b) => b.date.localeCompare(a.date))[0];
   const latestWeight = [...gym.bodyWeight].sort((a, b) => b.date.localeCompare(a.date))[0];
 
+  const sets = useMemo(() => weeklySets(gym.sessions, todayKey), [gym.sessions, todayKey]);
+  const glow = useMemo(() => glowFor(sets), [sets]);
+  const next = nextMuscle(sets);
+  const week = useMemo(() => weekByBody(gym.sessions, todayKey), [gym.sessions, todayKey]);
+  const today = state.days[todayKey];
+  const score = dayScore({
+    setsToday: setsOnDay(gym.sessions, todayKey),
+    water: today?.water ?? 0, waterGoal: state.settings.waterGoal,
+    sleepMinutes: today?.sleepMinutes ?? null,
+    habitsDone: today?.doneHabits.length ?? 0, habitsTotal: state.habits.length,
+  });
+  const weekTotal = Math.round(Object.values(sets).reduce((a, b) => a + b, 0));
+
+  const [quick, setQuick] = useState("");
+  const [quickMsg, setQuickMsg] = useState<string | null>(null);
+  const [pulse, setPulse] = useState<{ group: MuscleGroup; nonce: number } | null>(null);
+
+  const submitQuick = (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = parseQuickLog(quick);
+    if (!parsed) {
+      setQuickMsg("Try: leg press 150 x 12 x 3 — exercise, weight × reps × sets.");
+      return;
+    }
+    patch((s) => {
+      let session = s.gym.sessions.find((x) => x.date === todayKey && x.title === "Quick log");
+      if (!session) {
+        session = { id: uid(), date: todayKey, title: "Quick log", entries: [] };
+        s.gym.sessions.push(session);
+      }
+      session.entries.push({
+        exercise: parsed.exercise,
+        sets: Array.from({ length: parsed.sets }, () => ({
+          reps: parsed.reps, weightKg: parsed.weightKg, done: true,
+        })),
+      });
+      return s;
+    });
+    setQuick("");
+    const primary = parsed.groups[0];
+    setQuickMsg(primary
+      ? `Logged — ${GROUP_LABEL[primary].toLowerCase()} lit. There they are.`
+      : "Logged. (No muscle group matched that exercise name yet.)");
+    if (primary) setPulse({ group: primary, nonce: Date.now() });
+  };
+
   const addStarters = () =>
     patch((s) => {
       s.gym.routines = STARTERS.map((r) => ({
@@ -64,18 +116,53 @@ export default function GymDashboard() {
 
   return (
     <div ref={rootRef}>
-      <div className="gym-hero" data-gym-reveal>
-        <h1>Train in the grove, {state.settings.name}</h1>
-        <p className="gym-sub">
-          {gym.sessions.length === 0
-            ? "Your dedicated training space — routines, sets, progress, all yours."
-            : `${gym.sessions.length} workout${gym.sessions.length === 1 ? "" : "s"} in the book. Keep growing.`}
-        </p>
+      <div className="gym-hero gym-hero-row" data-gym-reveal>
+        <div>
+          <h1>Train in the grove, {state.settings.name}</h1>
+          <p className="gym-sub">
+            {gym.sessions.length === 0
+              ? "Your week, body by body. Log a set and watch it light up."
+              : `${weekTotal} sets this week. ${GROUP_LABEL[next]} next.`}
+          </p>
+        </div>
+        <div className="gym-score" aria-label={`Day score ${score} of 100`}>
+          <b>{score}</b><span>day score</span>
+        </div>
       </div>
 
+      {sets[next] === 0 && gym.sessions.length > 0 && (
+        <div className="gym-alert" data-gym-reveal>
+          ⚠ 0 {GROUP_LABEL[next].toLowerCase()} sets this week — they stay dark until you train them.
+        </div>
+      )}
+
       <div data-gym-reveal>
-        <BarbellScene topSetKg={topSetKg} />
+        <MuscleScene glow={glow} pulse={pulse} />
       </div>
+
+      <div className="gym-week" data-gym-reveal aria-label="This week, body by body">
+        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d, i) => (
+          <span key={d} className={week[i] ? "done" : ""}>
+            {d}<br />{week[i] ? GROUP_LABEL[week[i] as MuscleGroup] : "—"}
+          </span>
+        ))}
+      </div>
+
+      <form className="gym-quick" data-gym-reveal onSubmit={submitQuick}>
+        <label className="gym-quick-label" htmlFor="gym-quick-input">Type what you did</label>
+        <div className="gym-quick-row">
+          <input
+            id="gym-quick-input"
+            value={quick}
+            onChange={(e) => setQuick(e.target.value)}
+            placeholder="leg press 150 x 12 x 3"
+            autoComplete="off"
+            inputMode="text"
+          />
+          <button className="gym-btn" type="submit">Log</button>
+        </div>
+        {quickMsg && <p className="gym-note" role="status">{quickMsg}</p>}
+      </form>
 
       <div className="gym-grid">
         <div className="gym-card" data-gym-reveal>
@@ -114,8 +201,8 @@ export default function GymDashboard() {
           <div className="gym-empty">
             <p style={{ marginTop: 0 }}>
               Start with a classic Push / Pull / Legs split, then make it yours.
-              The workout logger arrives in the next phase — this prototype is
-              for judging the space and the 3D on your phone.
+              Quick-type logging works above; the full session logger arrives
+              in the next phase.
             </p>
             <button className="gym-btn" onClick={addStarters}>
               Add Push / Pull / Legs starters
@@ -135,6 +222,11 @@ export default function GymDashboard() {
           ))
         )}
       </section>
+
+      <p className="gym-credit">
+        Anatomy model: human-muscle-rig © 2026 Robin Neubauer, CC BY 4.0,
+        adapted from BodyParts3D (© The Database Center for Life Science).
+      </p>
     </div>
   );
 }
