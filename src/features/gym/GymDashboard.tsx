@@ -15,10 +15,12 @@ import gsap from "gsap";
 import { usePlanner } from "@/components/planner/PlannerProvider";
 import { uid, type GymSessionEntry } from "@/lib/store";
 import {
-  GROUP_LABEL, dayScore, entrySummary, glowFor, groupsForExercise, nextMuscle, parseQuickLog,
-  removeEntryAt, removeMatchingEntry, restoreEntry, setsOnDay,
-  weekByBody, weeklySets, type MuscleGroup, type RemovedEntry,
+  GROUP_LABEL, bodyLitPercent, dayScore, entrySummary, glowFor, groupsForExercise,
+  litGroupCount, nextMuscle, parseQuickLog, removeEntryAt, removeMatchingEntry,
+  restoreEntry, setsLeftToday, setsOnDay, weekByBody, weeklySets,
+  type MuscleGroup, type RemovedEntry,
 } from "./muscles";
+import { streaks } from "./progress";
 import { nextInRotation, routineForWeekday, seedSugeeshPlan } from "./library";
 import { startFreestyleSession, startSessionFromRoutine } from "./session";
 
@@ -37,13 +39,22 @@ export default function GymDashboard() {
   const rootRef = useRef<HTMLDivElement>(null);
   const gym = state.gym;
 
+  const [shownScore, setShownScore] = useState(0);
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const ctx = gsap.context(() => {
-      gsap.from("[data-gym-reveal]", {
-        opacity: 0, y: 22, rotateX: 6, transformPerspective: 700,
-        duration: 0.75, ease: "power3.out", stagger: 0.09,
-      });
+      const tl = gsap.timeline({ defaults: { ease: "power3.out" } });
+      tl.from(".gym-hero h1", { opacity: 0, y: 26, duration: 0.7 })
+        .from(".gym-hero .gym-sub", { opacity: 0, y: 14, duration: 0.5 }, "-=0.45")
+        .from(".gym-score", { opacity: 0, scale: 0.8, duration: 0.55, ease: "back.out(1.8)" }, "-=0.4")
+        .from(".gym-scene-wrap", {
+          opacity: 0, y: 44, scale: 0.965, transformPerspective: 900,
+          duration: 0.95,
+        }, "-=0.35")
+        .from("[data-gym-reveal]:not(.gym-hero)", {
+          opacity: 0, y: 22, rotateX: 5, transformPerspective: 700,
+          duration: 0.65, stagger: 0.07,
+        }, "-=0.55");
     }, rootRef);
     return () => ctx.revert();
   }, []);
@@ -70,6 +81,23 @@ export default function GymDashboard() {
     habitsDone: today?.doneHabits.length ?? 0, habitsTotal: state.habits.length,
   });
   const weekTotal = Math.round(Object.values(sets).reduce((a, b) => a + b, 0));
+  const bodyLit = bodyLitPercent(sets);
+  const litGroups = litGroupCount(sets);
+  const gymStreaks = streaks(gym.sessions, todayKey);
+
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setShownScore(score);
+      return;
+    }
+    const obj = { v: shownScore };
+    const tween = gsap.to(obj, {
+      v: score, duration: 1.1, ease: "power2.out",
+      onUpdate: () => setShownScore(Math.round(obj.v)),
+    });
+    return () => { tween.kill(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [score]);
 
   const [quick, setQuick] = useState("");
   const [quickMsg, setQuickMsg] = useState<string | null>(null);
@@ -186,15 +214,16 @@ export default function GymDashboard() {
     <div ref={rootRef}>
       <div className="gym-hero gym-hero-row" data-gym-reveal>
         <div>
-          <h1>Train in the grove, {state.settings.name}</h1>
+          <p className="gym-kicker">One week · whole body</p>
+          <h1>Light it up, {state.settings.name}</h1>
           <p className="gym-sub">
             {gym.sessions.length === 0
-              ? "Your week, body by body. Log a set and watch it light up."
-              : `${weekTotal} sets this week. ${GROUP_LABEL[next]} next.`}
+              ? "Log a set and watch the muscle burn."
+              : `${weekTotal} sets this week · body ${bodyLit}% lit · ${GROUP_LABEL[next]} next.`}
           </p>
         </div>
         <div className="gym-score" aria-label={`Day score ${score} of 100`}>
-          <b>{score}</b><span>day score</span>
+          <b>{shownScore}</b><span>day score</span>
         </div>
       </div>
 
@@ -204,8 +233,33 @@ export default function GymDashboard() {
         </div>
       )}
 
-      <div data-gym-reveal>
+      <div>
         <MuscleScene glow={glow} pulse={pulse} />
+      </div>
+
+      <div className="gym-bodylit" data-gym-reveal aria-label={`Body ${bodyLit} percent lit this week`}>
+        <div className="gym-bodylit-head">
+          <span>{litGroups}/7 muscle groups lit</span>
+          <b>{bodyLit}%</b>
+        </div>
+        <div className="gym-bodylit-track">
+          <span style={{ width: `${bodyLit}%` }} />
+        </div>
+        <p className="gym-note">
+          {bodyLit >= 100
+            ? "Whole body lit. That's the week."
+            : `${weekTotal} sets banked — ${GROUP_LABEL[next].toLowerCase()} still dark.`}
+        </p>
+      </div>
+
+      <div className="gym-stats-row" data-gym-reveal aria-label="Today's stats">
+        <div><b>{today?.water ?? 0}/{state.settings.waterGoal}</b><span>water</span></div>
+        <div>
+          <b>{today?.sleepMinutes ? `${Math.floor(today.sleepMinutes / 60)}:${String(today.sleepMinutes % 60).padStart(2, "0")}` : "—"}</b>
+          <span>sleep</span>
+        </div>
+        <div><b>{gymStreaks.currentDayStreak}</b><span>day streak</span></div>
+        <div><b>{weekTotal}</b><span>sets / week</span></div>
       </div>
 
       <div className="gym-week" data-gym-reveal aria-label="This week, body by body">
@@ -230,6 +284,16 @@ export default function GymDashboard() {
             <div>
               <small>{routineIsAssigned ? "Today" : "Next in rotation"}</small>
               <h2>{todaysRoutine.name}{todaysRoutine.focus ? ` — ${todaysRoutine.focus}` : ""}</h2>
+              {(() => {
+                const sl = setsLeftToday(todaysRoutine.exercises, todaysEntries.map((t) => t.entry));
+                return (
+                  <p className="gym-sets-left" role="status">
+                    {sl.left === 0
+                      ? `All ${sl.planned} sets done — ${todaysRoutine.name} complete 🔥`
+                      : `${sl.left} set${sl.left === 1 ? "" : "s"} left · ${sl.done}/${sl.planned} done`}
+                  </p>
+                );
+              })()}
             </div>
             <Link className="gym-btn ghost" href="/gym/plan">Plan</Link>
           </div>
