@@ -10,6 +10,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { usePlanner } from "@/components/planner/PlannerProvider";
 import AmbientBackground from "@/components/shell/AmbientBackground";
+import QuickActionHandler from "@/components/shell/QuickActionHandler";
 
 const NAV = [
   { href: "/", label: "Home", icon: "⌂" },
@@ -29,6 +30,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   return (
     <div data-theme={theme} className="shell">
       <AmbientBackground />
+      <QuickActionHandler />
       <a className="skip-link" href="#main">Skip to content</a>
       <header className="topbar">
         <Link href="/" className="wordmark" aria-label="Verve — home">

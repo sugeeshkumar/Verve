@@ -1271,3 +1271,10 @@ a.coming-up-item:hover { text-decoration: underline; }
 @media (max-width: 640px) {
   .quick-row { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 }
+.quick-toast {
+  position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%);
+  z-index: 60; background: var(--accent); color: var(--accent-ink);
+  padding: 11px 20px; border-radius: 999px; font-weight: 650; font-size: 14.5px;
+  box-shadow: var(--shadow-lift); animation: quick-toast-in .35s ease both;
+}
+@keyframes quick-toast-in { from { opacity: 0; transform: translate(-50%, 10px); } }
