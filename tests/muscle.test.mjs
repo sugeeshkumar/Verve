@@ -18,7 +18,8 @@ test("parseQuickLog parses reel-style entries", () => {
     groups: ["chest", "shoulders", "arms"],
   });
   assert.equal(parseQuickLog("squat 100kg x 5 x 5").weightKg, 100);
-  assert.equal(parseQuickLog("deadlift 220 lb x 3 x 2").weightKg, 99.8);
+  // G5: lb→kg at 2-decimal precision (was 99.8 at 1-decimal).
+  assert.equal(parseQuickLog("deadlift 220 lb x 3 x 2").weightKg, 99.79);
   assert.equal(parseQuickLog("row 50 x 10").sets, 1);
 });
 

@@ -8,6 +8,7 @@ import type {
   GymSession, GymSessionEntry, GymSetLog, GymState,
 } from "@/lib/store";
 import { groupsForExercise, type MuscleGroup } from "./muscles.ts";
+import { fmtWeight, type WeightUnit } from "./units.ts";
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
@@ -21,7 +22,8 @@ export interface LastPerformance {
 /** Most recent logged performance of an exercise (by library id when
  *  known, else normalised name). Done sets only. */
 export function lastPerformance(
-  sessions: GymSession[], exercise: string, exerciseId?: string
+  sessions: GymSession[], exercise: string, exerciseId?: string,
+  unit: WeightUnit = "kg"
 ): LastPerformance | null {
   const sorted = [...sessions].sort((a, b) => b.date.localeCompare(a.date));
   for (const s of sorted) {
@@ -37,7 +39,7 @@ export function lastPerformance(
       return {
         date: s.date, sets, topWeightKg: top,
         summary: top > 0
-          ? `${top} kg × ${sets.map((x) => x.reps).join(", ")}`
+          ? `${fmtWeight(top, unit)} × ${sets.map((x) => x.reps).join(", ")}`
           : `${sets.map((x) => x.reps).join(", ")} reps`,
       };
     }

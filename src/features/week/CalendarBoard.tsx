@@ -12,7 +12,9 @@ import { Button, Card, SectionHeading } from "@/components/ui/primitives";
 import {
   EVENT_COLORS, eventColor, eventsForDay, fmtTime, parseQuickEvent, snap30,
 } from "@/lib/calendar";
+import Link from "next/link";
 import { addDays, fromKey, plansForDay, uid, type CalEvent } from "@/lib/store";
+import { workoutsOnDay } from "@/features/gym/hub";
 
 const START_HOUR = 5;
 const END_HOUR = 23;
@@ -196,6 +198,11 @@ export default function CalendarBoard() {
                 onClick={() => { setAnchor(key); setView("day"); }}>
                 <span className="cal-month-num">{fromKey(key).getDate()}</span>
                 {plans.map((p) => <span key={p.id} className="cal-month-chip plan">🗓 {p.title}</span>)}
+                {workoutsOnDay(state.gym, key).map((w, i) => (
+                  <span key={`w${i}`} className="cal-month-chip workout">
+                    🏋️ {w.title} · {w.sets} sets
+                  </span>
+                ))}
                 {evs.slice(0, 3).map((e) => (
                   <span key={e.id} className="cal-month-chip"
                     style={{ background: eventColor(e.color).bg, color: eventColor(e.color).ink }}>
@@ -224,6 +231,12 @@ export default function CalendarBoard() {
               <div key={key} className="cal-allday">
                 {plansForDay(state, key).map((p) => (
                   <span key={p.id} className="cal-plan-chip">🗓 {p.title}</span>
+                ))}
+                {workoutsOnDay(state.gym, key).map((w, i) => (
+                  <Link key={`w${i}`} href="/gym/progress" className="cal-workout-chip"
+                    aria-label={`Workout done: ${w.title}, ${w.sets} sets. Open Gym progress`}>
+                    🏋️ {w.title} · {w.sets} sets
+                  </Link>
                 ))}
               </div>
             ))}

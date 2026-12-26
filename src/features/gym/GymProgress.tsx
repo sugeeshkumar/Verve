@@ -20,6 +20,9 @@ import {
   prBoard, prEvents, removeSession, restoreSession, sessionStats,
   sortedBodyWeight, streaks, trainedExercises, upsertBodyWeight, weeklyTrend,
 } from "./progress";
+import {
+  displayToKg, fmtVolume, fmtWeight, fmtWeightDelta, kgToDisplay,
+} from "./units";
 
 const fmtDate = (d: string) =>
   new Date(d + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -119,10 +122,13 @@ function BarChart({ data, unit }: {
 export default function GymProgress() {
   const { state, patch, todayKey } = usePlanner();
   const gym = state.gym;
+  const unit = gym.settings.units;
   const [undo, setUndo] = useState<{ msg: string; run: () => void } | null>(null);
   const [openSessions, setOpenSessions] = useState<Set<string>>(new Set());
   const [pickedExercise, setPickedExercise] = useState<string | null>(null);
   const [trendGroup, setTrendGroup] = useState<MuscleGroup>("legs");
+  const [customRest, setCustomRest] = useState("");
+  const [settingsMsg, setSettingsMsg] = useState<string | null>(null);
 
   const history = useMemo(() => historyList(gym.sessions), [gym.sessions]);
   const board = useMemo(() => prBoard(gym.sessions), [gym.sessions]);
@@ -185,7 +191,7 @@ export default function GymProgress() {
       return s;
     });
     setUndo({
-      msg: `Deleted ${removed.entry.exercise} ${entrySummary(removed.entry)}.`,
+      msg: `Deleted ${removed.entry.exercise} ${entrySummary(removed.entry, unit)}.`,
       run: () => patch((s) => {
         s.gym.sessions = restoreEntry(s.gym.sessions, removed);
         return s;
@@ -195,9 +201,9 @@ export default function GymProgress() {
 
   const submitBodyWeight = (e: React.FormEvent) => {
     e.preventDefault();
-    const kg = parseFloat(bwKg);
+    const kg = displayToKg(parseFloat(bwKg), unit);
     if (!bwDate || !(kg > 0 && kg <= 500)) {
-      setBwMsg("Enter a date and a weight in kg, e.g. 72.5.");
+      setBwMsg(`Enter a date and a weight in ${unit}, e.g. ${unit === "lb" ? "160" : "72.5"}.`);
       return;
     }
     const replaced = gym.bodyWeight.some((x) => x.date === bwDate);
@@ -207,8 +213,8 @@ export default function GymProgress() {
     });
     setBwKg("");
     setBwMsg(replaced
-      ? `Updated ${fmtDate(bwDate)} to ${kg} kg.`
-      : `Logged ${kg} kg on ${fmtDate(bwDate)}.`);
+      ? `Updated ${fmtDate(bwDate)} to ${fmtWeight(kg, unit)}.`
+      : `Logged ${fmtWeight(kg, unit)} on ${fmtDate(bwDate)}.`);
   };
 
   const deleteBodyWeight = (id: string) => {
@@ -219,7 +225,7 @@ export default function GymProgress() {
       return s;
     });
     setUndo({
-      msg: `Deleted weigh-in ${entry.kg} kg · ${fmtDate(entry.date)}.`,
+      msg: `Deleted weigh-in ${fmtWeight(entry.kg, unit)} · ${fmtDate(entry.date)}.`,
       run: () => patch((s) => {
         s.gym.bodyWeight = sortedBodyWeight([...s.gym.bodyWeight, entry]);
         return s;
@@ -234,15 +240,17 @@ export default function GymProgress() {
 
   const submitGoal = (e: React.FormEvent) => {
     e.preventDefault();
-    const target = parseFloat(gTarget);
-    if (!(target > 0)) { setGoalMsg("Give the goal a target number."); return; }
+    const typedTarget = parseFloat(gTarget);
+    if (!(typedTarget > 0)) { setGoalMsg("Give the goal a target number."); return; }
+    const target = gKind === "exercise" || gKind === "bodyweight"
+      ? displayToKg(typedTarget, unit) : typedTarget;
     const lib = EXERCISE_LIBRARY.find((x) => x.id === gExercise);
     const custom = gym.customExercises.find((x) => `custom:${x.id}` === gExercise);
     const exerciseName = lib?.name ?? custom?.name;
     const title = gTitle.trim() || (gKind === "exercise" && exerciseName
-      ? `${exerciseName} ${target} kg`
+      ? `${exerciseName} ${fmtWeight(target, unit)}`
       : gKind === "frequency" ? `Train ${target} days a week`
-      : gKind === "bodyweight" ? `Body weight ${target} kg` : "Goal");
+      : gKind === "bodyweight" ? `Body weight ${fmtWeight(target, unit)}` : "Goal");
     const existing = gym.goals.find((g) => g.id === editingGoal);
     const goal: GymGoal = {
       id: existing?.id ?? uid(),
@@ -269,7 +277,8 @@ export default function GymProgress() {
     setEditingGoal(goal.id);
     setGTitle(goal.title);
     setGKind(goal.kind ?? "manual");
-    setGTarget(String(goal.target));
+    setGTarget(String(goal.kind === "exercise" || goal.kind === "bodyweight"
+      ? kgToDisplay(goal.target, unit) : goal.target));
     setGCurrent(String(goal.current));
     setGUnit(goal.unit || "kg");
     if (goal.exerciseId) setGExercise(goal.exerciseId);
@@ -335,16 +344,16 @@ export default function GymProgress() {
         </div>
         <div className="gym-card">
           <small>Volume this week</small>
-          <div className="gym-big">{fmtNum(thisWeek?.volumeKg ?? 0)} kg</div>
+          <div className="gym-big">{fmtVolume(thisWeek?.volumeKg ?? 0, unit)}</div>
           <div className="gym-note">{thisWeek?.sets ?? 0} sets lifted</div>
         </div>
         <div className="gym-card">
           <small>Body weight</small>
-          <div className="gym-big">{bw.latest ? `${bw.latest.kg} kg` : "—"}</div>
+          <div className="gym-big">{bw.latest ? fmtWeight(bw.latest.kg, unit) : "—"}</div>
           <div className="gym-note">
             {bw.latest
               ? `${fmtDate(bw.latest.date)}${bw.changeKg !== null
-                  ? ` · ${bw.changeKg > 0 ? "+" : ""}${bw.changeKg} kg since last` : ""}`
+                  ? ` · ${fmtWeightDelta(bw.changeKg, unit)} since last` : ""}`
               : "No weigh-ins yet — add one below."}
           </div>
         </div>
@@ -386,10 +395,11 @@ export default function GymProgress() {
         <h2>Weekly volume</h2>
         {hasSessions ? (
           <>
-            <BarChart unit="kg" data={trend.map((w) => ({
-              label: fmtDate(w.weekStart), value: w.volumeKg,
+            <BarChart unit={unit} data={trend.map((w) => ({
+              label: fmtDate(w.weekStart),
+              value: Math.round(kgToDisplay(w.volumeKg, unit)),
             }))} />
-            <p className="gym-note">Total kg lifted per week (weight × reps, done sets).</p>
+            <p className="gym-note">Total {unit} lifted per week (weight × reps, done sets).</p>
             <h3 className="gym-subhead">Sets per week — {GROUP_LABEL[trendGroup]}</h3>
             <div className="gym-chips" role="group" aria-label="Muscle group">
               {MUSCLE_GROUPS.map((g) => (
@@ -440,16 +450,16 @@ export default function GymProgress() {
             </select>
             {series.length ? (
               <>
-                <LineChart unit="kg" series={[
+                <LineChart unit={unit} series={[
                   { label: "Top set", color: "#e8a04c",
-                    points: series.map((p) => ({ date: p.date, value: p.topWeightKg })) },
+                    points: series.map((p) => ({ date: p.date, value: kgToDisplay(p.topWeightKg, unit) })) },
                   { label: "Est. 1RM", color: "#a6b596",
-                    points: series.map((p) => ({ date: p.date, value: p.best1RMKg })) },
+                    points: series.map((p) => ({ date: p.date, value: kgToDisplay(p.best1RMKg, unit) })) },
                 ]} />
                 <p className="gym-note">
-                  {exerciseName}: top set {series[series.length - 1].topWeightKg} kg
+                  {exerciseName}: top set {fmtWeight(series[series.length - 1].topWeightKg, unit)}
                   {" "}({fmtDate(series[series.length - 1].date)}) · best est. 1RM{" "}
-                  {Math.max(...series.map((p) => p.best1RMKg))} kg (Epley).
+                  {fmtWeight(Math.max(...series.map((p) => p.best1RMKg)), unit)} (Epley).
                   {series.length === 1 && " One session so far — the line grows as you train it."}
                 </p>
               </>
@@ -474,8 +484,8 @@ export default function GymProgress() {
             {events.map((ev, i) => (
               <p key={i} className="gym-note">
                 🏆 <strong>{ev.name}</strong>{" "}
-                {ev.kind === "weight" ? `${ev.kg} kg` : `est. 1RM ${ev.kg} kg`}
-                {" "}(was {ev.previousKg}) · {fmtDate(ev.date)}
+                {ev.kind === "weight" ? fmtWeight(ev.kg, unit) : `est. 1RM ${fmtWeight(ev.kg, unit)}`}
+                {" "}(was {fmtWeight(ev.previousKg, unit)}) · {fmtDate(ev.date)}
               </p>
             ))}
           </div>
@@ -488,16 +498,16 @@ export default function GymProgress() {
                 <div className="gym-exercise-name">{pr.name}</div>
                 <div className="gym-note">
                   {pr.bestWeight
-                    ? <>Best <strong>{pr.bestWeight.kg} kg × {pr.bestWeight.reps}</strong>
+                    ? <>Best <strong>{fmtWeight(pr.bestWeight.kg, unit)} × {pr.bestWeight.reps}</strong>
                         {" "}({fmtDate(pr.bestWeight.date)})<br /></>
                     : <>Bodyweight / unweighted<br /></>}
-                  {pr.best1RM && <>Est. 1RM <strong>{pr.best1RM.kg} kg</strong><br /></>}
+                  {pr.best1RM && <>Est. 1RM <strong>{fmtWeight(pr.best1RM.kg, unit)}</strong><br /></>}
                   {pr.bestSetVolume && pr.bestSetVolume.kg > 0 && (
-                    <>Best set volume {fmtNum(pr.bestSetVolume.kg)} kg
-                      {" "}({pr.bestSetVolume.weightKg} × {pr.bestSetVolume.reps})<br /></>
+                    <>Best set volume {fmtVolume(pr.bestSetVolume.kg, unit)}
+                      {" "}({fmtWeight(pr.bestSetVolume.weightKg, unit)} × {pr.bestSetVolume.reps})<br /></>
                   )}
                   {pr.bestSessionVolume && pr.bestSessionVolume.kg > 0 && (
-                    <>Best session volume {fmtNum(pr.bestSessionVolume.kg)} kg</>
+                    <>Best session volume {fmtVolume(pr.bestSessionVolume.kg, unit)}</>
                   )}
                 </div>
               </div>
@@ -516,16 +526,16 @@ export default function GymProgress() {
         <h2>Body weight</h2>
         {bw.latest && (
           <p className="gym-note" style={{ marginTop: 0 }}>
-            Latest <strong>{bw.latest.kg} kg</strong> ({fmtDate(bw.latest.date)})
-            {bw.changeKg !== null && <> · {bw.changeKg > 0 ? "+" : ""}{bw.changeKg} kg since previous</>}
-            {bw.change30Kg !== null && <> · {bw.change30Kg > 0 ? "+" : ""}{bw.change30Kg} kg vs ~30 days ago</>}
+            Latest <strong>{fmtWeight(bw.latest.kg, unit)}</strong> ({fmtDate(bw.latest.date)})
+            {bw.changeKg !== null && <> · {fmtWeightDelta(bw.changeKg, unit)} since previous</>}
+            {bw.change30Kg !== null && <> · {fmtWeightDelta(bw.change30Kg, unit)} vs ~30 days ago</>}
           </p>
         )}
         {gym.bodyWeight.length > 0 && (
-          <LineChart unit="kg" series={[{
+          <LineChart unit={unit} series={[{
             label: "Body weight", color: "#d6b26a",
             points: sortedBodyWeight(gym.bodyWeight)
-              .map((e) => ({ date: e.date, value: e.kg })),
+              .map((e) => ({ date: e.date, value: kgToDisplay(e.kg, unit) })),
           }]} />
         )}
         <form className="gym-custom-form" onSubmit={submitBodyWeight}
@@ -534,10 +544,10 @@ export default function GymProgress() {
             <input type="date" value={bwDate} max={todayKey}
               onChange={(e) => setBwDate(e.target.value)} required />
           </label>
-          <label>Weight (kg)
+          <label>Weight ({unit})
             <input type="number" inputMode="decimal" step="0.1" min="1" max="500"
               value={bwKg} onChange={(e) => setBwKg(e.target.value)}
-              placeholder="72.5" required />
+              placeholder={unit === "lb" ? "160" : "72.5"} required />
           </label>
           <button className="gym-btn" type="submit">Log weight</button>
         </form>
@@ -547,11 +557,11 @@ export default function GymProgress() {
             {sortedBodyWeight(gym.bodyWeight).slice(-6).reverse().map((e) => (
               <li key={e.id}>
                 <span className="gym-plan-main">
-                  <strong>{e.kg} kg</strong>
+                  <strong>{fmtWeight(e.kg, unit)}</strong>
                   <span className="gym-note"> · {fmtDateYear(e.date)}</span>
                 </span>
                 <button type="button" className="gym-delete"
-                  aria-label={`Delete weigh-in ${e.kg} kg on ${e.date}`}
+                  aria-label={`Delete weigh-in ${fmtWeight(e.kg, unit)} on ${e.date}`}
                   onClick={() => deleteBodyWeight(e.id)}>✕</button>
               </li>
             ))}
@@ -565,7 +575,7 @@ export default function GymProgress() {
         {gym.goals.length ? (
           <div className="gym-goals">
             {gym.goals.map((goal) => {
-              const p = goalProgress(goal, gym.sessions, gym.bodyWeight, todayKey);
+              const p = goalProgress(goal, gym.sessions, gym.bodyWeight, todayKey, unit);
               return (
                 <div className="gym-goal" key={goal.id}>
                   <div className="gym-goal-head">
@@ -594,7 +604,7 @@ export default function GymProgress() {
           </div>
         ) : (
           <div className="gym-empty">
-            No goals yet. Try “BB Bench Press 100 kg”, train 5 days a week,
+            No goals yet. Try “BB Bench Press {unit === "lb" ? "220 lb" : "100 kg"}”, train 5 days a week,
             or a body-weight target — progress fills itself from your logs.
           </div>
         )}
@@ -623,10 +633,10 @@ export default function GymProgress() {
               </label>
             )}
             <label>{gKind === "frequency" ? "Days per week"
-              : gKind === "manual" ? "Target" : "Target (kg)"}
+              : gKind === "manual" ? "Target" : `Target (${unit})`}
               <input type="number" inputMode="decimal" step="any" min="0"
                 value={gTarget} onChange={(e) => setGTarget(e.target.value)}
-                placeholder={gKind === "exercise" ? "100" : gKind === "frequency" ? "5" : "75"}
+                placeholder={gKind === "exercise" ? (unit === "lb" ? "220" : "100") : gKind === "frequency" ? "5" : (unit === "lb" ? "165" : "75")}
                 required />
             </label>
             {gKind === "manual" && (
@@ -680,7 +690,7 @@ export default function GymProgress() {
                       <strong>{s.title}</strong>
                       <span className="gym-note gym-block">
                         {fmtDateYear(s.date)} · {stats.doneSets} sets ·{" "}
-                        {fmtNum(stats.volumeKg)} kg
+                        {fmtVolume(stats.volumeKg, unit)}
                         {s.durationMin ? ` · ${s.durationMin} min` : ""}
                         {stats.muscles.length
                           ? ` · ${stats.muscles.map((m) => GROUP_LABEL[m]).join(", ")}`
@@ -699,9 +709,9 @@ export default function GymProgress() {
                               <span className="gym-note gym-block">
                                 {entry.sets.filter((x) => x.done)
                                   .map((x) => x.weightKg > 0
-                                    ? `${x.weightKg} kg × ${x.reps}`
+                                    ? `${fmtWeight(x.weightKg, unit)} × ${x.reps}`
                                     : `${x.reps} reps`)
-                                  .join(" · ") || entrySummary(entry)}
+                                  .join(" · ") || entrySummary(entry, unit)}
                               </span>
                             </span>
                             <button type="button" className="gym-delete"
@@ -727,6 +737,94 @@ export default function GymProgress() {
             on <Link href="/gym">Today</Link> and it lands here.
           </div>
         )}
+      </section>
+
+      {/* Forge settings (G5) */}
+      <section className="gym-section" id="gym-settings" aria-label="Forge settings">
+        <h2>Forge settings</h2>
+
+        <h3 className="gym-subhead">Weight units</h3>
+        <div className="gym-chips" role="group" aria-label="Weight units">
+          {(["kg", "lb"] as const).map((u) => (
+            <button key={u} type="button"
+              className={unit === u ? "sel" : ""}
+              aria-pressed={unit === u}
+              onClick={() => {
+                patch((s) => { s.gym.settings.units = u; return s; });
+                setSettingsMsg(u === "lb"
+                  ? "Showing pounds. History stays stored in kg underneath — nothing is rewritten."
+                  : "Showing kilograms.");
+              }}>
+              {u === "kg" ? "Kilograms (kg)" : "Pounds (lb)"}
+            </button>
+          ))}
+        </div>
+        <p className="gym-note">
+          Applies to the logger, quick-log (bare numbers), PRs, charts,
+          body weight and goals. An explicit “60 kg” / “135 lb” in
+          quick-log always wins.
+        </p>
+
+        <h3 className="gym-subhead">Default rest timer</h3>
+        <div className="gym-chips" role="group" aria-label="Default rest seconds">
+          {[60, 90, 120, 180].map((s) => (
+            <button key={s} type="button"
+              className={gym.settings.restSeconds === s ? "sel" : ""}
+              aria-pressed={gym.settings.restSeconds === s}
+              onClick={() => {
+                patch((st) => { st.gym.settings.restSeconds = s; return st; });
+                setSettingsMsg(`Rest timer defaults to ${s} seconds.`);
+              }}>
+              {s}s
+            </button>
+          ))}
+        </div>
+        <form
+          className="gym-custom-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const s = Math.round(Number(customRest));
+            if (!(s >= 15 && s <= 600)) {
+              setSettingsMsg("Custom rest must be 15–600 seconds.");
+              return;
+            }
+            patch((st) => { st.gym.settings.restSeconds = s; return st; });
+            setCustomRest("");
+            setSettingsMsg(`Rest timer defaults to ${s} seconds.`);
+          }}
+        >
+          <label>Custom rest (seconds)
+            <input type="number" inputMode="numeric" min="15" max="600"
+              value={customRest} onChange={(e) => setCustomRest(e.target.value)}
+              placeholder={String(gym.settings.restSeconds)} />
+          </label>
+          <button className="gym-btn ghost" type="submit">Set rest</button>
+        </form>
+        <p className="gym-note">
+          Auto-starts when you tick a set in the logger. Currently{" "}
+          {gym.settings.restSeconds}s.
+        </p>
+
+        <h3 className="gym-subhead">Muscle model opens on</h3>
+        <div className="gym-chips" role="group" aria-label="Model default view">
+          {(["front", "back"] as const).map((v) => (
+            <button key={v} type="button"
+              className={(gym.settings.modelView ?? "front") === v ? "sel" : ""}
+              aria-pressed={(gym.settings.modelView ?? "front") === v}
+              onClick={() => {
+                patch((s) => {
+                  if (v === "back") s.gym.settings.modelView = "back";
+                  else delete s.gym.settings.modelView;
+                  return s;
+                });
+                setSettingsMsg(`Muscle model will open on the ${v}.`);
+              }}>
+              {v === "front" ? "Front" : "Back"}
+            </button>
+          ))}
+        </div>
+
+        {settingsMsg && <p className="gym-note" role="status">{settingsMsg}</p>}
       </section>
     </div>
   );

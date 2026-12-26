@@ -11,6 +11,7 @@ import {
   MUSCLE_GROUPS, addDaysKey, groupsForExercise, weekStartKey, weeklySets,
   type MuscleGroup,
 } from "./muscles.ts";
+import { fmtWeight, kgToDisplay, type WeightUnit } from "./units.ts";
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -382,9 +383,10 @@ export interface GoalProgress {
   derived: boolean;
 }
 
+/** Goal targets are stored in kg; `unit` only changes the label. */
 export function goalProgress(
   goal: GymGoal, sessions: GymSession[], bodyWeight: GymBodyWeight[],
-  todayKey: string
+  todayKey: string, unit: WeightUnit = "kg"
 ): GoalProgress {
   const kind = goal.kind ?? "manual";
   const clampPct = (n: number) => Math.min(1, Math.max(0, n));
@@ -399,7 +401,7 @@ export function goalProgress(
       current, derived: true,
       pct: goal.target > 0 ? clampPct(current / goal.target) : 0,
       achieved: goal.target > 0 && current >= goal.target,
-      label: `${current} / ${goal.target} ${goal.unit || "kg"}`,
+      label: `${kgToDisplay(current, unit)} / ${kgToDisplay(goal.target, unit)} ${unit}`,
     };
   }
   if (kind === "frequency") {
@@ -427,8 +429,8 @@ export function goalProgress(
       current, derived: true, pct,
       achieved: Boolean(latest) && pct >= 1,
       label: latest
-        ? `${current} kg · target ${goal.target} kg`
-        : `target ${goal.target} kg · no weigh-in yet`,
+        ? `${fmtWeight(current, unit)} · target ${fmtWeight(goal.target, unit)}`
+        : `target ${fmtWeight(goal.target, unit)} · no weigh-in yet`,
     };
   }
   return {

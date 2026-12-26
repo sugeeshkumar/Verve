@@ -131,7 +131,11 @@ export interface GymGoal {
   exerciseId?: string; exerciseName?: string; // kind=exercise
   start?: number; // kind=bodyweight: kg when the goal was set (direction)
 }
-export interface GymSettings { units: "kg" | "lb"; restSeconds: number; }
+export interface GymSettings {
+  units: "kg" | "lb"; // display/input only — storage stays kg
+  restSeconds: number;
+  modelView?: "front" | "back"; // G5: muscle model default view
+}
 export interface GymState {
   routines: GymRoutine[];
   sessions: GymSession[];
@@ -498,6 +502,7 @@ export function validateAndMigrate(input: unknown): ValidationResult {
         units: g.settings.units === "lb" ? "lb" : "kg",
         restSeconds: isNum(g.settings.restSeconds)
           ? Math.min(600, Math.max(15, Math.round(g.settings.restSeconds))) : 90,
+        ...(g.settings.modelView === "back" ? { modelView: "back" as const } : {}),
       };
     }
   }

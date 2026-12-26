@@ -23,6 +23,7 @@ import {
 import { streaks } from "./progress";
 import { nextInRotation, routineForWeekday, seedSugeeshPlan } from "./library";
 import { startFreestyleSession, startSessionFromRoutine } from "./session";
+import { fmtWeight } from "./units";
 
 const MuscleScene = dynamic(() => import("./MuscleScene"), {
   ssr: false,
@@ -38,6 +39,7 @@ export default function GymDashboard() {
   const router = useRouter();
   const rootRef = useRef<HTMLDivElement>(null);
   const gym = state.gym;
+  const unit = gym.settings.units;
 
   const [shownScore, setShownScore] = useState(0);
   useEffect(() => {
@@ -111,7 +113,7 @@ export default function GymDashboard() {
 
   const submitQuick = (e: React.FormEvent) => {
     e.preventDefault();
-    const parsed = parseQuickLog(quick);
+    const parsed = parseQuickLog(quick, unit);
     if (!parsed) {
       setQuickMsg("Try: leg press 150 x 12 x 3 — exercise, weight × reps × sets.");
       setUndo(null);
@@ -138,8 +140,8 @@ export default function GymDashboard() {
     setUndo({ kind: "logged", sessionId, entry });
     const primary = groupsForExercise(parsed.exercise, gym.customExercises)[0] ?? parsed.groups[0];
     setQuickMsg(primary
-      ? `Logged ${parsed.exercise} ${entrySummary(entry)} — ${GROUP_LABEL[primary].toLowerCase()} lit.`
-      : `Logged ${parsed.exercise} ${entrySummary(entry)}. (No muscle group matched that name yet.)`);
+      ? `Logged ${parsed.exercise} ${entrySummary(entry, unit)} — ${GROUP_LABEL[primary].toLowerCase()} lit.`
+      : `Logged ${parsed.exercise} ${entrySummary(entry, unit)}. (No muscle group matched that name yet.)`);
     if (primary) setPulse({ group: primary, nonce: Date.now() });
   };
 
@@ -151,7 +153,7 @@ export default function GymDashboard() {
       return s;
     });
     setUndo({ kind: "deleted", removed });
-    setQuickMsg(`Deleted ${removed.entry.exercise} ${entrySummary(removed.entry)}.`);
+    setQuickMsg(`Deleted ${removed.entry.exercise} ${entrySummary(removed.entry, unit)}.`);
   };
 
   const doUndo = () => {
@@ -161,13 +163,13 @@ export default function GymDashboard() {
         s.gym.sessions = removeMatchingEntry(s.gym.sessions, undo.sessionId, undo.entry).sessions;
         return s;
       });
-      setQuickMsg(`Removed ${undo.entry.exercise} ${entrySummary(undo.entry)}.`);
+      setQuickMsg(`Removed ${undo.entry.exercise} ${entrySummary(undo.entry, unit)}.`);
     } else {
       patch((s) => {
         s.gym.sessions = restoreEntry(s.gym.sessions, undo.removed);
         return s;
       });
-      setQuickMsg(`Restored ${undo.removed.entry.exercise} ${entrySummary(undo.removed.entry)}.`);
+      setQuickMsg(`Restored ${undo.removed.entry.exercise} ${entrySummary(undo.removed.entry, unit)}.`);
     }
     setUndo(null);
   };
@@ -234,7 +236,7 @@ export default function GymDashboard() {
       )}
 
       <div>
-        <MuscleScene glow={glow} pulse={pulse} />
+        <MuscleScene glow={glow} pulse={pulse} defaultView={gym.settings.modelView ?? "front"} />
       </div>
 
       <div className="gym-bodylit" data-gym-reveal aria-label={`Body ${bodyLit} percent lit this week`}>
@@ -357,7 +359,7 @@ export default function GymDashboard() {
             id="gym-quick-input"
             value={quick}
             onChange={(e) => setQuick(e.target.value)}
-            placeholder="leg press 150 x 12 x 3"
+            placeholder={unit === "lb" ? "leg press 330 x 12 x 3 (lb)" : "leg press 150 x 12 x 3"}
             autoComplete="off"
             inputMode="text"
           />
@@ -382,14 +384,14 @@ export default function GymDashboard() {
                 <div>
                   <strong>{entry.exercise}</strong>
                   <span className="gym-note">
-                    {entrySummary(entry)}
+                    {entrySummary(entry, unit)}
                     {sessionTitle !== "Quick log" ? ` · ${sessionTitle}` : ""}
                   </span>
                 </div>
                 <button
                   type="button"
                   className="gym-delete"
-                  aria-label={`Delete ${entry.exercise} ${entrySummary(entry)}`}
+                  aria-label={`Delete ${entry.exercise} ${entrySummary(entry, unit)}`}
                   onClick={() => deleteEntry(sessionId, entryIndex)}
                 >
                   ✕
@@ -410,7 +412,7 @@ export default function GymDashboard() {
         </div>
         <div className="gym-card" data-gym-reveal>
           <small>Heaviest set</small>
-          <div className="gym-big">{topSetKg ? `${topSetKg} kg` : "—"}</div>
+          <div className="gym-big">{topSetKg ? fmtWeight(topSetKg, unit) : "—"}</div>
           <div className="gym-note">
             {topSetKg ? "Your strongest logged set so far." : "Log a set and your top plate appears here."}
           </div>
@@ -424,7 +426,7 @@ export default function GymDashboard() {
         </div>
         <div className="gym-card" data-gym-reveal>
           <small>Body weight</small>
-          <div className="gym-big">{latestWeight ? `${latestWeight.kg} kg` : "—"}</div>
+          <div className="gym-big">{latestWeight ? fmtWeight(latestWeight.kg, unit) : "—"}</div>
           <div className="gym-note">
             {latestWeight ? `Logged ${latestWeight.date} · ` : "Not logged yet · "}
             <Link href="/gym/progress">Progress</Link>
@@ -466,6 +468,10 @@ export default function GymDashboard() {
         )}
       </section>
 
+      <p className="gym-note" data-gym-reveal>
+        Units ({unit}), rest timer ({gym.settings.restSeconds}s) and model
+        view live in <Link href="/gym/progress#gym-settings">Forge settings</Link>.
+      </p>
       <p className="gym-credit">
         Anatomy model: human-muscle-rig © 2026 Robin Neubauer, CC BY 4.0,
         adapted from BodyParts3D (© The Database Center for Life Science).

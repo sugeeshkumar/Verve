@@ -674,3 +674,10 @@ a.gym-undo { text-decoration: none; }
   .gym-burst { display: none; }
   .gym-bodylit-track span, .gym-btn, .gym-card { transition: none; }
 }
+
+/* G5 polish: visible keyboard focus across the forge. */
+[data-app="gym"] :focus-visible {
+  outline: 2px solid var(--gym-ember-hot, #ffb35c);
+  outline-offset: 2px;
+}
+[data-app="gym"] .gym-section { scroll-margin-top: 84px; }

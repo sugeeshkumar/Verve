@@ -8,6 +8,7 @@
 
 import type { GymCustomExercise, GymSession, GymSessionEntry } from "@/lib/store";
 import { matchLibraryExercise } from "./library.ts";
+import { displayToKg, fmtWeight, type WeightUnit } from "./units.ts";
 
 export const MUSCLE_GROUPS = [
   "chest", "back", "shoulders", "arms", "core", "glutes", "legs",
@@ -62,15 +63,20 @@ export interface QuickLog {
   groups: MuscleGroup[];
 }
 
-export function parseQuickLog(input: string): QuickLog | null {
+/** Bare weights use the settings unit; an explicit kg/lb suffix wins. */
+export function parseQuickLog(
+  input: string, defaultUnit: WeightUnit = "kg"
+): QuickLog | null {
   const m = input.trim().match(
     /^(.+?)\s+(\d+(?:\.\d+)?)\s*(kg|lb|lbs)?\s*[x×]\s*(\d+)(?:\s*[x×]\s*(\d+))?$/i
   );
   if (!m) return null;
   const exercise = m[1].trim().replace(/\s+/g, " ");
   if (!exercise || /^\d+$/.test(exercise)) return null;
-  let weightKg = parseFloat(m[2]);
-  if (m[3] && /^lb/i.test(m[3])) weightKg = Math.round(weightKg * 0.4536 * 10) / 10;
+  const unit: WeightUnit = m[3]
+    ? (/^lb/i.test(m[3]) ? "lb" : "kg")
+    : defaultUnit;
+  const weightKg = displayToKg(parseFloat(m[2]), unit);
   const reps = parseInt(m[4], 10);
   const sets = m[5] ? parseInt(m[5], 10) : 1;
   if (!(weightKg > 0 && weightKg <= 1000)) return null;
@@ -237,17 +243,20 @@ export function restoreEntry(
   });
 }
 
-/** "60 kg × 8 × 4" when uniform, else a compact summary. */
-export function entrySummary(entry: GymSessionEntry): string {
+/** "60 kg × 8 × 4" when uniform, else a compact summary.
+ *  Display unit only — stored weightKg is canonical. */
+export function entrySummary(
+  entry: GymSessionEntry, unit: WeightUnit = "kg"
+): string {
   const done = entry.sets;
   if (done.length === 0) return "no sets";
   const uniform = done.every((s) => s.reps === done[0].reps && s.weightKg === done[0].weightKg);
   if (uniform) {
-    const w = done[0].weightKg > 0 ? `${done[0].weightKg} kg × ` : "";
+    const w = done[0].weightKg > 0 ? `${fmtWeight(done[0].weightKg, unit)} × ` : "";
     return `${w}${done[0].reps} × ${done.length}`;
   }
   const top = Math.max(...done.map((s) => s.weightKg));
-  return top > 0 ? `${done.length} sets · top ${top} kg` : `${done.length} sets`;
+  return top > 0 ? `${done.length} sets · top ${fmtWeight(top, unit)}` : `${done.length} sets`;
 }
 
 // ── G5 forge hero stats ──────────────────────────────────────────────
