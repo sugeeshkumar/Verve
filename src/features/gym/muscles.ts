@@ -249,3 +249,36 @@ export function entrySummary(entry: GymSessionEntry): string {
   const top = Math.max(...done.map((s) => s.weightKg));
   return top > 0 ? `${done.length} sets · top ${top} kg` : `${done.length} sets`;
 }
+
+// ── G5 forge hero stats ──────────────────────────────────────────────
+
+/** Whole-body-lit completion: mean glow across groups, 0–100.
+ *  A group at 12+ weekly sets is fully lit (see glowFor). */
+export function bodyLitPercent(sets: Record<MuscleGroup, number>): number {
+  const glow = glowFor(sets);
+  const mean = MUSCLE_GROUPS.reduce((a, g) => a + glow[g], 0) / MUSCLE_GROUPS.length;
+  return Math.round(mean * 100);
+}
+
+/** Groups with at least one weighted set this week. */
+export function litGroupCount(sets: Record<MuscleGroup, number>): number {
+  return MUSCLE_GROUPS.filter((g) => sets[g] > 0).length;
+}
+
+/** Sets left in today's routine: planned target sets minus done sets
+ *  logged today under matching exercise names (case-insensitive).
+ *  Extra logged sets on an exercise don't eat other exercises' targets. */
+export function setsLeftToday(
+  routineExercises: { name: string; sets: number }[],
+  todaysEntries: GymSessionEntry[]
+): { planned: number; done: number; left: number } {
+  let planned = 0, done = 0;
+  for (const ex of routineExercises) {
+    planned += ex.sets;
+    const logged = todaysEntries
+      .filter((e) => e.exercise.toLowerCase() === ex.name.toLowerCase())
+      .reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
+    done += Math.min(logged, ex.sets);
+  }
+  return { planned, done, left: Math.max(0, planned - done) };
+}

@@ -378,3 +378,299 @@ a.gym-undo { text-decoration: none; }
 .gym-goal-form .gym-subhead { margin-top: 0; }
 .gym-history .gym-routine-head strong { font-size: 16px; }
 @media (prefers-reduced-motion: reduce) { .gym-bar-fill { transition: none; } }
+
+/* ══ G5 — THE FORGE ════════════════════════════════════════════════
+   Reel-grade overhaul (Sugeesh: "ours is too plain and looks like
+   verve too"). Gym becomes a dark iron temple: charcoal steel/brick
+   backdrop built from gradients (original, no stock imagery),
+   spotlight cone, floor ember glow, rising sparks, condensed
+   athletic type, ember-orange accent. Scoped to [data-app="gym"];
+   hub pages untouched. Logger runs data-forge="calm" (dimmer). */
+
+[data-app="gym"] {
+  --gym-bg: #0b0d10;
+  --gym-bg-2: #14171c;
+  --gym-surface: rgba(20, 24, 30, .72);
+  --gym-line: rgba(255, 190, 140, .16);
+  --gym-ink: #f4efe8;
+  --gym-muted: rgba(244, 239, 232, .66);
+  --gym-brass: #ff8a2a;          /* ember replaces brass */
+  --gym-sage: #ffb37a;
+  --gym-ember: #ff7a1a;
+  --gym-ember-hot: #ffb347;
+  background: linear-gradient(180deg, #0b0d10, #101318 55%, #0a0b0d);
+  position: relative;
+  isolation: isolate;
+}
+
+/* Backdrop layers */
+.gym-backdrop { position: fixed; inset: 0; z-index: -2; overflow: hidden; pointer-events: none; }
+.gym-brick {
+  position: absolute; inset: 0; opacity: .5;
+  background:
+    linear-gradient(rgba(0,0,0,.55), rgba(0,0,0,.2) 40%, rgba(0,0,0,.75)),
+    repeating-linear-gradient(0deg, transparent 0 46px, rgba(0,0,0,.65) 46px 49px),
+    repeating-linear-gradient(90deg, transparent 0 118px, rgba(0,0,0,.6) 118px 121px),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.025) 0 59px, transparent 59px 118px),
+    linear-gradient(160deg, #23262c, #171a1f 45%, #101216);
+  background-position: 0 0, 0 0, 0 0, 59px 24px, 0 0;
+  background-size: auto, auto, auto, 118px 49px, auto;
+}
+.gym-spotlight {
+  position: absolute; left: 50%; top: -12vh; width: min(110vw, 900px); height: 95vh;
+  transform: translateX(-50%);
+  background: conic-gradient(from 180deg at 50% 0%,
+    transparent 42%, rgba(255, 214, 160, .13) 50%, transparent 58%);
+  filter: blur(6px);
+  animation: gym-spot-sweep 9s ease-in-out infinite alternate;
+  transform-origin: 50% 0;
+}
+@keyframes gym-spot-sweep {
+  from { transform: translateX(-50%) rotate(-2.4deg); }
+  to   { transform: translateX(-50%) rotate(2.4deg); }
+}
+.gym-floor-glow {
+  position: absolute; left: 50%; bottom: -18vh; width: min(120vw, 1000px); height: 46vh;
+  transform: translateX(-50%);
+  background: radial-gradient(50% 50% at 50% 50%, rgba(255, 106, 26, .22), rgba(255, 106, 26, .05) 55%, transparent 72%);
+  animation: gym-floor-breathe 5.5s ease-in-out infinite alternate;
+}
+@keyframes gym-floor-breathe { from { opacity: .65; } to { opacity: 1; } }
+.gym-vignette {
+  position: absolute; inset: 0;
+  background: radial-gradient(90% 75% at 50% 38%, transparent 55%, rgba(0,0,0,.62) 100%);
+}
+.gym-embers { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+[data-forge="calm"] .gym-spotlight { opacity: .45; animation: none; }
+[data-forge="calm"] .gym-floor-glow { opacity: .5; animation: none; }
+[data-forge="calm"] .gym-embers { opacity: .45; }
+
+/* Tab transition */
+.gym-page { animation: gym-page-in .45s cubic-bezier(.22,.9,.3,1) both; }
+@keyframes gym-page-in {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Chrome + type */
+.gym-brand {
+  font-family: var(--gym-display), var(--sans);
+  letter-spacing: .3em; font-size: 13px; color: var(--gym-ember-hot);
+  text-shadow: 0 0 18px rgba(255, 122, 26, .55);
+}
+.gym-exit {
+  background: rgba(16, 19, 24, .8); backdrop-filter: blur(8px);
+  text-transform: uppercase; letter-spacing: .08em; font-size: 13px;
+  transition: border-color .2s, transform .15s;
+}
+.gym-exit:hover { border-color: rgba(255, 138, 42, .6); }
+.gym-exit:active { transform: scale(.96); }
+.gym-topnav a, .gym-tabs a { text-transform: uppercase; letter-spacing: .07em; font-size: 12.5px; transition: color .2s, background .2s, transform .15s; }
+.gym-topnav a:active, .gym-tabs a:active { transform: scale(.94); }
+.gym-topnav a.sel, .gym-tabs a.sel {
+  color: #1c0f04; background: linear-gradient(180deg, var(--gym-ember-hot), var(--gym-ember));
+  box-shadow: 0 4px 22px rgba(255, 122, 26, .45);
+}
+.gym-tabs {
+  background: rgba(12, 14, 17, .88);
+  border-color: rgba(255, 190, 140, .2);
+  box-shadow: 0 14px 44px rgba(0,0,0,.6);
+}
+[data-app="gym"] h1, [data-app="gym"] h2, .gym-subhead,
+.gym-today-routine h2, .gym-logger-head h1, .gym-summary h1 {
+  font-family: var(--gym-display), var(--sans);
+  text-transform: uppercase; letter-spacing: .02em; font-weight: 600;
+}
+.gym-hero h1 { font-size: clamp(38px, 9vw, 58px); line-height: .98; margin: 2px 0 6px;
+  text-shadow: 0 4px 34px rgba(0,0,0,.7); }
+.gym-kicker {
+  margin: 14px 0 0; font-size: 11px; font-weight: 800;
+  letter-spacing: .32em; text-transform: uppercase; color: var(--gym-ember-hot);
+}
+.gym-hero .gym-sub { font-size: 15px; }
+.gym-score b {
+  font-family: var(--gym-display), var(--sans); font-size: 64px; font-weight: 700;
+  color: var(--gym-ember-hot); text-shadow: 0 0 34px rgba(255, 122, 26, .65);
+  font-variant-numeric: tabular-nums;
+}
+.gym-alert { background: rgba(255, 122, 26, .12); border-color: rgba(255, 122, 26, .45); backdrop-filter: blur(6px); }
+
+/* Hero stage */
+.gym-scene {
+  border-radius: 26px; border: 1px solid rgba(255, 190, 140, .22);
+  background:
+    radial-gradient(72% 58% at 50% 30%, rgba(255, 214, 160, .14), transparent 70%),
+    radial-gradient(90% 34% at 50% 104%, rgba(255, 106, 26, .34), transparent 68%),
+    linear-gradient(180deg, rgba(26,30,37,.88), rgba(10,12,15,.94));
+  box-shadow: 0 34px 80px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,255,255,.06),
+    inset 0 -60px 90px rgba(255, 106, 26, .1);
+}
+.gym-scene::after {
+  content: ""; position: absolute; left: 12%; right: 12%; bottom: 26px; height: 26px;
+  border-radius: 50%; pointer-events: none;
+  background: radial-gradient(50% 50% at 50% 50%, rgba(255, 122, 26, .5), transparent 70%);
+  filter: blur(7px);
+  animation: gym-floor-breathe 4.5s ease-in-out infinite alternate;
+}
+.gym-scene-tall { height: 520px; }
+@media (max-width: 560px) { .gym-scene-tall { height: 470px; } }
+.gym-scene-hint { letter-spacing: .26em; }
+.gym-view-toggle button {
+  text-transform: uppercase; letter-spacing: .14em; font-size: 12.5px;
+  padding: 11px 30px; min-height: 44px; backdrop-filter: blur(8px);
+  transition: all .2s;
+}
+.gym-view-toggle button.sel {
+  background: linear-gradient(180deg, var(--gym-ember-hot), var(--gym-ember));
+  color: #1c0f04; box-shadow: 0 6px 26px rgba(255, 122, 26, .5);
+}
+.gym-view-toggle button:active { transform: scale(.95); }
+
+/* Body-lit + stats row */
+.gym-bodylit {
+  margin-top: 16px; padding: 16px 18px; border-radius: 20px;
+  background: var(--gym-surface); border: 1px solid var(--gym-line);
+  backdrop-filter: blur(10px);
+}
+.gym-bodylit-head { display: flex; justify-content: space-between; align-items: baseline; }
+.gym-bodylit-head span { font-size: 11px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: var(--gym-muted); }
+.gym-bodylit-head b {
+  font-family: var(--gym-display), var(--sans); font-size: 34px; color: var(--gym-ember-hot);
+  text-shadow: 0 0 24px rgba(255,122,26,.6); font-variant-numeric: tabular-nums;
+}
+.gym-bodylit-track { height: 12px; border-radius: 999px; background: rgba(0,0,0,.5); overflow: hidden; margin: 8px 0; }
+.gym-bodylit-track span {
+  display: block; height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, #b33d00, var(--gym-ember), var(--gym-ember-hot));
+  box-shadow: 0 0 18px rgba(255, 122, 26, .75);
+  transition: width 1s cubic-bezier(.22,.9,.3,1);
+}
+.gym-bodylit .gym-note { color: var(--gym-muted); font-size: 13px; margin: 0; }
+.gym-stats-row {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px;
+}
+.gym-stats-row > div {
+  text-align: center; padding: 13px 4px; border-radius: 16px;
+  background: var(--gym-surface); border: 1px solid var(--gym-line);
+  backdrop-filter: blur(10px);
+}
+.gym-stats-row b {
+  display: block; font-family: var(--gym-display), var(--sans);
+  font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.gym-stats-row span {
+  font-size: 10px; font-weight: 800; letter-spacing: .18em;
+  text-transform: uppercase; color: var(--gym-muted);
+}
+.gym-sets-left {
+  margin: 4px 0 0; font-family: var(--gym-display), var(--sans);
+  font-size: 17px; letter-spacing: .05em; text-transform: uppercase;
+  color: var(--gym-ember-hot);
+}
+
+/* Panels + controls everywhere */
+.gym-card, .gym-today-routine, .gym-routine, .gym-routine-card,
+.gym-logger-exercise, .gym-chart, .gym-bars, .gym-goal, .gym-empty {
+  background: var(--gym-surface); backdrop-filter: blur(10px);
+  box-shadow: 0 18px 44px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.05);
+}
+.gym-card { transform: none; transition: transform .25s ease, border-color .25s; }
+.gym-card:hover { transform: translateY(-3px); border-color: rgba(255, 138, 42, .45); }
+.gym-card .gym-big, .gym-exercise-name { font-family: var(--gym-display), var(--sans); font-weight: 600; }
+.gym-card .gym-big { font-size: 30px; }
+.gym-btn {
+  background: linear-gradient(180deg, var(--gym-ember-hot), var(--gym-ember));
+  color: #1c0f04; text-transform: uppercase; letter-spacing: .07em;
+  box-shadow: 0 10px 30px rgba(255, 122, 26, .38);
+  transition: transform .15s, box-shadow .2s, filter .2s; min-height: 48px;
+}
+.gym-btn:hover { filter: brightness(1.07); box-shadow: 0 12px 38px rgba(255, 122, 26, .55); }
+.gym-btn:active { transform: scale(.965); }
+.gym-btn.ghost { background: rgba(20,24,30,.8); color: var(--gym-ink); box-shadow: none; }
+.gym-btn.danger { background: rgba(255, 90, 40, .16); color: #ffb59a; }
+.gym-week span { backdrop-filter: blur(8px); text-transform: uppercase; letter-spacing: .06em; }
+.gym-week span.done {
+  background: linear-gradient(180deg, rgba(255,150,50,.5), rgba(255,106,26,.32));
+  border-color: rgba(255, 150, 60, .65);
+  box-shadow: 0 6px 22px rgba(255, 122, 26, .3);
+}
+.gym-chips button.sel { background: linear-gradient(180deg, var(--gym-ember-hot), var(--gym-ember)); color: #1c0f04; }
+.gym-chips button { min-height: 44px; transition: all .18s; }
+.gym-chips button:active { transform: scale(.94); }
+.gym-undo { border-color: rgba(255, 138, 42, .55); background: rgba(255, 122, 26, .14); min-height: 44px; transition: all .18s; }
+.gym-undo:active { transform: scale(.94); }
+.gym-quick-row input, .gym-search, .gym-set-row input,
+.gym-weekplan-day select, .gym-custom-form select, .gym-custom-form input,
+.gym-field-row input, .gym-add-exercise input, .gym-num input {
+  background: rgba(0,0,0,.45);
+}
+.gym-quick-row input:focus, .gym-search:focus, .gym-set-row input:focus {
+  outline: 2px solid rgba(255, 138, 42, .7); outline-offset: 1px;
+}
+.gym-today-routine li.done { color: var(--gym-ember-hot); }
+.gym-progress span { background: linear-gradient(90deg, #b33d00, var(--gym-ember), var(--gym-ember-hot)); box-shadow: 0 0 14px rgba(255,122,26,.7); }
+.gym-heat-cell[data-level="3"] { background: var(--gym-ember-hot); box-shadow: 0 0 10px rgba(255,150,50,.8); }
+.gym-bar-fill { background: linear-gradient(180deg, var(--gym-ember-hot), rgba(255,106,26,.55)); }
+.gym-lit-chip { background: rgba(255,122,26,.2); border-color: rgba(255,138,42,.6); color: #ffc79a; }
+.gym-pr { color: var(--gym-ember-hot); }
+
+/* Logger: burn on tick, hot rest ring */
+.gym-set-row { border-radius: 14px; padding: 5px 6px; position: relative; }
+.gym-set-row.done { background: rgba(255, 122, 26, .07); }
+.gym-set-row.done input { border-color: rgba(255, 150, 60, .55); color: #ffc79a; }
+.gym-set-done { transition: all .18s; }
+.gym-set-done:active { transform: scale(.9); }
+.gym-set-done.on {
+  background: linear-gradient(180deg, var(--gym-ember-hot), var(--gym-ember));
+  color: #1c0f04; box-shadow: 0 0 22px rgba(255, 122, 26, .65);
+}
+.gym-set-row.burn { animation: gym-burn .85s ease-out; }
+.gym-set-row.burn::after {
+  content: ""; position: absolute; right: 22px; top: 50%; width: 8px; height: 8px;
+  border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, #ffd9a0, rgba(255,122,26,.0) 70%);
+  animation: gym-burst-dot .85s ease-out forwards;
+}
+@keyframes gym-burn {
+  0% { background: rgba(255, 122, 26, .5); box-shadow: 0 0 34px rgba(255,122,26,.75); }
+  100% { background: rgba(255, 122, 26, .07); box-shadow: none; }
+}
+@keyframes gym-burst-dot {
+  0% { transform: translate(-50%,-50%) scale(1); opacity: 1; }
+  100% { transform: translate(-50%,-50%) scale(9); opacity: 0; }
+}
+.gym-rest { background: rgba(14, 16, 20, .92); border-color: rgba(255, 150, 60, .45); }
+.gym-ring-fg { stroke: var(--gym-ember); filter: drop-shadow(0 0 6px rgba(255,122,26,.8)); }
+.gym-rest.hot { border-color: rgba(255, 90, 30, .9); animation: gym-rest-pulse .5s ease-in-out infinite alternate; }
+.gym-rest.hot .gym-ring-fg { stroke: #ff5a1e; }
+.gym-rest.hot .gym-rest-ring b { color: #ffb37a; }
+@keyframes gym-rest-pulse {
+  from { box-shadow: 0 0 0 rgba(255, 90, 30, 0); }
+  to { box-shadow: 0 0 34px rgba(255, 90, 30, .55); }
+}
+.gym-logger-exercise.done { border-color: rgba(255, 150, 60, .6); }
+.gym-superset-badge { background: var(--gym-ember); color: #1c0f04; }
+
+/* Finish celebration burst */
+.gym-summary { position: relative; }
+.gym-summary-flame { filter: drop-shadow(0 0 26px rgba(255,122,26,.8)); animation: gym-flame 1.6s ease-in-out infinite alternate; }
+@keyframes gym-flame { from { transform: scale(1); } to { transform: scale(1.12) rotate(-2deg); } }
+.gym-burst { position: absolute; left: 50%; top: 74px; width: 0; height: 0; pointer-events: none; }
+.gym-burst span {
+  position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%;
+  background: radial-gradient(circle, #ffe2b0, var(--gym-ember) 65%, transparent);
+  box-shadow: 0 0 10px rgba(255, 140, 40, .9);
+  opacity: 0; animation: gym-burst-fly 1.15s cubic-bezier(.16,.8,.3,1) forwards;
+}
+@keyframes gym-burst-fly {
+  0% { transform: rotate(var(--a)) translateY(0) scale(1); opacity: 1; }
+  100% { transform: rotate(var(--a)) translateY(calc(-1 * var(--d))) scale(.35); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gym-spotlight, .gym-floor-glow, .gym-scene::after, .gym-page,
+  .gym-set-row.burn, .gym-set-row.burn::after, .gym-rest.hot,
+  .gym-summary-flame, .gym-burst span { animation: none; }
+  .gym-burst { display: none; }
+  .gym-bodylit-track span, .gym-btn, .gym-card { transition: none; }
+}

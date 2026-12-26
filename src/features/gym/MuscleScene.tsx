@@ -51,7 +51,7 @@ export default function MuscleScene({ glow, pulse }: MuscleSceneProps) {
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.28;
     mount.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -59,14 +59,25 @@ export default function MuscleScene({ glow, pulse }: MuscleSceneProps) {
     camera.position.set(0, 0.05, 3.4);
     camera.lookAt(0, 0, 0);
 
-    scene.add(new THREE.AmbientLight(0xf2ecdd, 0.55));
-    const key = new THREE.DirectionalLight(0xffe3b3, 2.6);
+    scene.add(new THREE.AmbientLight(0x8fa3b8, 0.5));
+    // Forge lighting: hard overhead spotlight, hot orange rim from
+    // behind-left, cold steel fill — the figure stands in a dark gym.
+    const spot = new THREE.SpotLight(0xfff1d6, 260, 30, 0.5, 0.55, 1.6);
+    spot.position.set(0.6, 5.2, 2.6);
+    scene.add(spot);
+    const key = new THREE.DirectionalLight(0xffe3b3, 2.2);
     key.position.set(2.5, 3, 3);
     scene.add(key);
-    const rim = new THREE.DirectionalLight(0xd6b26a, 1.8);
-    rim.position.set(-3, 1.5, -2.5);
+    const rim = new THREE.DirectionalLight(0xff7a26, 3.4);
+    rim.position.set(-3, 1.8, -2.5);
     scene.add(rim);
-    const fill = new THREE.DirectionalLight(0xa6b596, 0.7);
+    const rim2 = new THREE.DirectionalLight(0xffa04c, 1.6);
+    rim2.position.set(3, 0.6, -3);
+    scene.add(rim2);
+    const emberFloor = new THREE.PointLight(0xff6a1a, 6, 6, 1.8);
+    emberFloor.position.set(0, -1.5, 1.2);
+    scene.add(emberFloor);
+    const fill = new THREE.DirectionalLight(0x7d93ad, 0.65);
     fill.position.set(-2, -1, 2.5);
     scene.add(fill);
 
@@ -94,8 +105,8 @@ export default function MuscleScene({ glow, pulse }: MuscleSceneProps) {
           const src = obj.material as THREE.MeshStandardMaterial;
           const mat = new THREE.MeshStandardMaterial({
             map: src.map ?? undefined, // keeps vUv; diffuse overridden below
-            metalness: 0.55,
-            roughness: 0.38,
+            metalness: 0.72,
+            roughness: 0.3,
             side: THREE.DoubleSide,
           });
           mat.onBeforeCompile = (shader) => {
@@ -114,17 +125,17 @@ export default function MuscleScene({ glow, pulse }: MuscleSceneProps) {
                   float code = floor(cd.g * 255.0 / 25.0 + 0.5);
                   gCellGlow = cd.r;
                   float shade = dot(diffuseColor.rgb, vec3(0.333));
-                  vec3 base = vec3(0.145, 0.185, 0.155);          // muscle: dark forest metal
+                  vec3 base = vec3(0.115, 0.13, 0.155);           // muscle: charcoal steel
                   if (code > 7.5 && code < 8.5) base = vec3(0.50, 0.47, 0.40);  // bone
                   else if (code > 8.5 && code < 9.5) base = vec3(0.42, 0.39, 0.31); // tendon
-                  else if (code > 9.5) base = vec3(0.20, 0.24, 0.20);          // shell
+                  else if (code > 9.5) base = vec3(0.16, 0.18, 0.21);          // shell
                   diffuseColor.rgb = base * (0.72 + 0.55 * shade);
                 }`
               )
               .replace(
                 "#include <emissivemap_fragment>",
                 `#include <emissivemap_fragment>
-                 totalEmissiveRadiance += vec3(1.0, 0.40, 0.09) * gCellGlow * 1.7;`
+                 totalEmissiveRadiance += vec3(1.0, 0.38, 0.07) * gCellGlow * 2.3;`
               );
           };
           obj.material = mat;
@@ -184,8 +195,8 @@ export default function MuscleScene({ glow, pulse }: MuscleSceneProps) {
       let dirty = false;
       MUSCLE_GROUPS.forEach((g, gi) => {
         let target = glowRef.current[g] ?? 0;
-        if (pulseNow && pulseNow.group === g && pulseAge < 1.6)
-          target = Math.min(1, target + Math.sin((pulseAge / 1.6) * Math.PI) * 0.9);
+        if (pulseNow && pulseNow.group === g && pulseAge < 2.0)
+          target = Math.min(1, target + Math.sin((pulseAge / 2.0) * Math.PI) * 1.0);
         const next = currentGlow[g] + (target - currentGlow[g]) * 0.12;
         if (Math.abs(next - currentGlow[g]) > 0.002) dirty = true;
         currentGlow[g] = next;

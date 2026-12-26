@@ -61,6 +61,7 @@ export default function GymSessionLogger() {
   const draftRef = useRef<GymActiveSession | null>(null);
   const flushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [summary, setSummary] = useState<SessionSummary | null>(null);
+  const [burnKey, setBurnKey] = useState<string | null>(null);
   const [addQuery, setAddQuery] = useState("");
   const [nowMs, setNowMs] = useState(() => Date.now());
   const summaryRef = useRef<HTMLDivElement>(null);
@@ -145,6 +146,15 @@ export default function GymSessionLogger() {
   if (summary) {
     return (
       <div ref={summaryRef} className="gym-summary" aria-label="Workout summary">
+        <div className="gym-burst" aria-hidden="true">
+          {Array.from({ length: 26 }, (_, i) => (
+            <span key={i} style={{
+              "--a": `${(i / 26) * 360}deg`,
+              "--d": `${70 + (i % 5) * 26}px`,
+              animationDelay: `${(i % 7) * 0.045}s`,
+            } as React.CSSProperties} />
+          ))}
+        </div>
         <div className="gym-summary-flame" aria-hidden="true">🔥</div>
         <h1>Workout done</h1>
         <p className="gym-sub">
@@ -214,6 +224,10 @@ export default function GymSessionLogger() {
       e.sets[setIndex].done = willBeDone;
       if (willBeDone) startRest(a, gym.settings.restSeconds, Date.now());
     }, true);
+    if (willBeDone) {
+      setBurnKey(`${entryId}-${setIndex}-${Date.now()}`);
+      try { navigator.vibrate?.(18); } catch { /* unsupported */ }
+    }
     setNowMs(Date.now());
   };
 
@@ -270,7 +284,7 @@ export default function GymSessionLogger() {
         <span style={{ width: `${counts.total ? (counts.done / counts.total) * 100 : 0}%` }} />
       </div>
 
-      <section className="gym-rest" aria-label="Rest timer">
+      <section className={`gym-rest${draft.restEndsAt && restLeft <= 10 && restLeft > 0 ? " hot" : ""}`} aria-label="Rest timer">
         {draft.restEndsAt ? (
           <>
             <div className="gym-rest-ring" aria-live="polite">
@@ -373,7 +387,7 @@ export default function GymSessionLogger() {
                   <span>Set</span><span>kg</span><span>reps</span><span>done</span>
                 </div>
                 {entry.sets.map((set, setIndex) => (
-                  <div key={setIndex} className={`gym-set-row${set.done ? " done" : ""}`}>
+                  <div key={setIndex} className={`gym-set-row${set.done ? " done" : ""}${burnKey?.startsWith(`${entry.id}-${setIndex}-`) ? " burn" : ""}`}>
                     <span className="gym-set-num">{setIndex + 1}</span>
                     <input
                       type="number" inputMode="decimal" min={0} step="0.5"
