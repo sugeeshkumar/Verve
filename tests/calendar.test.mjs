@@ -64,3 +64,12 @@ test("calendar board is on the Week/Calendar page with drag + views", () => {
   assert.match(board, /startDrag/);
   assert.match(board, /plansForDay/);
 });
+
+test("tap-to-add requires a clean tap, scroll never creates an event", () => {
+  const board = readFileSync(
+    new URL("../src/features/week/CalendarBoard.tsx", import.meta.url), "utf8");
+  assert.match(board, /tapSlotUp/);
+  assert.match(board, /> 10\) return/);
+  assert.match(board, /onPointerCancel/);
+  assert.doesNotMatch(board, /onPointerDown=\{\(e\) => tapSlot/);
+});
