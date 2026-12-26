@@ -54,7 +54,7 @@ test("malformed gym entries are dropped/clamped, backup still imports", () => {
   assert.equal(r.state.gym.routines.length, 1);
   assert.equal(r.state.gym.routines[0].exercises.length, 1);
   assert.equal(r.state.gym.routines[0].exercises[0].sets, 20);
-  assert.equal(r.state.gym.routines[0].exercises[0].reps, 1);
+  assert.equal(r.state.gym.routines[0].exercises[0].reps, 0); // G2: 0 = blank target
   assert.equal(r.state.gym.sessions.length, 1);
   assert.equal(r.state.gym.sessions[0].entries[0].sets[0].weightKg, 1000);
   assert.deepEqual(r.state.gym.bodyWeight.map((b) => b.kg), [70]);

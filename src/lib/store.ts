@@ -77,8 +77,20 @@ export interface Note {
 // ── Gym mini-app slice (Phase G1, additive) ─────────────────────────────────
 // Routines/sessions/body-weight/goals for the /gym experience. Empty for
 // all pre-Gym data; old backups import unchanged and gain an empty gym.
-export interface GymExercisePlan { id: string; name: string; sets: number; reps: number; }
-export interface GymRoutine { id: string; name: string; exercises: GymExercisePlan[]; }
+export interface GymExercisePlan {
+  id: string; name: string; sets: number;
+  reps: number; // 0 = blank (fill in as you train)
+  exerciseId?: string; // library catalogue id, when linked
+  note?: string;
+}
+export interface GymRoutine {
+  id: string; name: string; exercises: GymExercisePlan[];
+  focus?: string; seedKey?: string; // seedKey = idempotent plan seeding
+}
+export interface GymCustomExercise {
+  id: string; name: string;
+  primary: string; secondary: string[]; equipment: string; note?: string;
+}
 export interface GymSetLog { reps: number; weightKg: number; done: boolean; }
 export interface GymSessionEntry { exercise: string; sets: GymSetLog[]; }
 export interface GymSession {
@@ -94,10 +106,14 @@ export interface GymState {
   bodyWeight: GymBodyWeight[];
   goals: GymGoal[];
   settings: GymSettings;
+  customExercises: GymCustomExercise[]; // G2, additive
+  weekPlan: (string | null)[]; // G2: routineId per Mon..Sun, null = rest
+  rotationNextId?: string; // G2: next routine in rotation pointer
 }
 export const emptyGym = (): GymState => ({
   routines: [], sessions: [], bodyWeight: [], goals: [],
   settings: { units: "kg", restSeconds: 90 },
+  customExercises: [], weekPlan: [null, null, null, null, null, null, null],
 });
 
 export interface Settings {
@@ -326,12 +342,16 @@ export function validateAndMigrate(input: unknown): ValidationResult {
       if (isObj(r) && isStr(r.id) && isStr(r.name) && r.name.trim()) {
         gym.routines.push({
           id: r.id, name: r.name,
+          ...(isStr(r.focus) && r.focus ? { focus: r.focus } : {}),
+          ...(isStr(r.seedKey) && r.seedKey ? { seedKey: r.seedKey } : {}),
           exercises: (Array.isArray(r.exercises) ? r.exercises : [])
             .filter((e): e is Record<string, unknown> => isObj(e) && isStr(e.name) && (e.name as string).trim() !== "")
             .map((e) => ({
               id: isStr(e.id) ? e.id : uid(), name: e.name as string,
               sets: isNum(e.sets) ? Math.min(20, Math.max(1, Math.round(e.sets))) : 3,
-              reps: isNum(e.reps) ? Math.min(100, Math.max(1, Math.round(e.reps))) : 10,
+              reps: isNum(e.reps) ? Math.min(100, Math.max(0, Math.round(e.reps))) : 0,
+              ...(isStr(e.exerciseId) && e.exerciseId ? { exerciseId: e.exerciseId } : {}),
+              ...(isStr(e.note) && e.note ? { note: e.note } : {}),
             })),
         });
       }
@@ -370,6 +390,23 @@ export function validateAndMigrate(input: unknown): ValidationResult {
           unit: isStr(gl.unit) ? gl.unit : "kg",
         });
     }
+    if (Array.isArray(g.customExercises)) for (const c of g.customExercises) {
+      if (isObj(c) && isStr(c.id) && isStr(c.name) && c.name.trim() && isStr(c.primary))
+        gym.customExercises.push({
+          id: c.id, name: c.name, primary: c.primary,
+          secondary: (Array.isArray(c.secondary) ? c.secondary : [])
+            .filter((x): x is string => isStr(x)),
+          equipment: isStr(c.equipment) ? c.equipment : "",
+          ...(isStr(c.note) && c.note ? { note: c.note } : {}),
+        });
+    }
+    if (Array.isArray(g.weekPlan))
+      gym.weekPlan = Array.from({ length: 7 }, (_, i) => {
+        const v = (g.weekPlan as unknown[])[i];
+        return isStr(v) && gym.routines.some((r) => r.id === v) ? v : null;
+      });
+    if (isStr(g.rotationNextId) && gym.routines.some((r) => r.id === g.rotationNextId))
+      gym.rotationNextId = g.rotationNextId;
     if (isObj(g.settings)) {
       gym.settings = {
         units: g.settings.units === "lb" ? "lb" : "kg",

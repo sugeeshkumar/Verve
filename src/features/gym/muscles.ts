@@ -6,7 +6,8 @@
 // skinned mesh; each structure owns a palette UV cell (u = cell/512).
 // CELL_CODES maps cell → training group / layer for the glow shader.
 
-import type { GymSession, GymSessionEntry } from "@/lib/store";
+import type { GymCustomExercise, GymSession, GymSessionEntry } from "@/lib/store";
+import { matchLibraryExercise } from "./library.ts";
 
 export const MUSCLE_GROUPS = [
   "chest", "back", "shoulders", "arms", "core", "glutes", "legs",
@@ -37,7 +38,16 @@ const RULES: [RegExp, MuscleGroup[]][] = [
   [/adductor|abductor/, ["legs", "glutes"]],
 ];
 
-export function groupsForExercise(name: string): MuscleGroup[] {
+const isGroup = (g: string): g is MuscleGroup =>
+  (MUSCLE_GROUPS as readonly string[]).includes(g);
+
+/** Library catalogue/custom match first, keyword rules as fallback. */
+export function groupsForExercise(
+  name: string, customs: GymCustomExercise[] = []
+): MuscleGroup[] {
+  const hit = matchLibraryExercise(name, customs);
+  if (hit)
+    return [hit.primary, ...hit.secondary].filter(isGroup);
   const n = name.toLowerCase();
   for (const [re, groups] of RULES) if (re.test(n)) return groups;
   return [];
@@ -88,7 +98,7 @@ export function addDaysKey(dateKey: string, n: number): string {
 /** Done sets per muscle group in the week containing todayKey.
  *  Primary group counts 1/set, secondaries 0.5/set. */
 export function weeklySets(
-  sessions: GymSession[], todayKey: string
+  sessions: GymSession[], todayKey: string, customs: GymCustomExercise[] = []
 ): Record<MuscleGroup, number> {
   const start = weekStartKey(todayKey);
   const end = addDaysKey(start, 7);
@@ -96,7 +106,7 @@ export function weeklySets(
   for (const s of sessions) {
     if (s.date < start || s.date >= end) continue;
     for (const e of s.entries) {
-      const groups = groupsForExercise(e.exercise);
+      const groups = groupsForExercise(e.exercise, customs);
       const done = e.sets.filter((x) => x.done).length;
       groups.forEach((g, i) => { out[g] += done * (i === 0 ? 1 : 0.5); });
     }
@@ -120,7 +130,7 @@ export function nextMuscle(sets: Record<MuscleGroup, number>): MuscleGroup {
 
 /** Dominant trained group per day Mon..Sun of this week (null = none). */
 export function weekByBody(
-  sessions: GymSession[], todayKey: string
+  sessions: GymSession[], todayKey: string, customs: GymCustomExercise[] = []
 ): (MuscleGroup | null)[] {
   const start = weekStartKey(todayKey);
   return Array.from({ length: 7 }, (_, i) => {
@@ -128,7 +138,7 @@ export function weekByBody(
     const counts = new Map<MuscleGroup, number>();
     for (const s of sessions.filter((x) => x.date === day))
       for (const e of s.entries) {
-        const [primary] = groupsForExercise(e.exercise);
+        const [primary] = groupsForExercise(e.exercise, customs);
         if (primary)
           counts.set(primary, (counts.get(primary) ?? 0) + e.sets.filter((x) => x.done).length);
       }
