@@ -362,7 +362,8 @@ export default function GymDashboard() {
           <small>Body weight</small>
           <div className="gym-big">{latestWeight ? `${latestWeight.kg} kg` : "—"}</div>
           <div className="gym-note">
-            {latestWeight ? `Logged ${latestWeight.date}` : "Not logged yet — tracking arrives with Progress."}
+            {latestWeight ? `Logged ${latestWeight.date} · ` : "Not logged yet · "}
+            <Link href="/gym/progress">Progress</Link>
           </div>
         </div>
       </div>

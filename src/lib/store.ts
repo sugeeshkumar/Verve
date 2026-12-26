@@ -121,7 +121,16 @@ export interface GymActiveSession {
   restTotalSeconds?: number;
 }
 export interface GymBodyWeight { id: string; date: string; kg: number; }
-export interface GymGoal { id: string; title: string; target: number; current: number; unit: string; }
+// G4: goal kinds. exercise/frequency/bodyweight progress is derived
+// from real logged data; manual keeps the original current/target.
+// Older goals have no kind and load as manual.
+export type GymGoalKind = "exercise" | "frequency" | "bodyweight" | "manual";
+export interface GymGoal {
+  id: string; title: string; target: number; current: number; unit: string;
+  kind?: GymGoalKind;
+  exerciseId?: string; exerciseName?: string; // kind=exercise
+  start?: number; // kind=bodyweight: kg when the goal was set (direction)
+}
 export interface GymSettings { units: "kg" | "lb"; restSeconds: number; }
 export interface GymState {
   routines: GymRoutine[];
@@ -405,17 +414,31 @@ export function validateAndMigrate(input: unknown): ValidationResult {
       }
     }
     if (Array.isArray(g.bodyWeight)) for (const b of g.bodyWeight) {
-      if (isObj(b) && isStr(b.id) && isStr(b.date) && isNum(b.kg) && b.kg > 0)
-        gym.bodyWeight.push({ id: b.id, date: b.date, kg: Math.min(500, b.kg) });
-    }
-    if (Array.isArray(g.goals)) for (const gl of g.goals) {
-      if (isObj(gl) && isStr(gl.id) && isStr(gl.title) && gl.title.trim())
-        gym.goals.push({
-          id: gl.id, title: gl.title,
-          target: isNum(gl.target) ? gl.target : 0,
-          current: isNum(gl.current) ? gl.current : 0,
-          unit: isStr(gl.unit) ? gl.unit : "kg",
+      if (isObj(b) && isStr(b.id) && isStr(b.date)
+          && /^\d{4}-\d{2}-\d{2}$/.test(b.date) && isNum(b.kg) && b.kg > 0)
+        gym.bodyWeight.push({
+          id: b.id, date: b.date,
+          kg: Math.round(Math.min(500, b.kg) * 10) / 10,
         });
+    }
+    gym.bodyWeight.sort((a, b) => a.date.localeCompare(b.date));
+    if (Array.isArray(g.goals)) for (const gl of g.goals) {
+      if (isObj(gl) && isStr(gl.id) && isStr(gl.title) && gl.title.trim()) {
+        const kind = (["exercise", "frequency", "bodyweight", "manual"] as const)
+          .find((k) => k === gl.kind);
+        gym.goals.push({
+          id: gl.id, title: gl.title.slice(0, 120),
+          target: isNum(gl.target) ? Math.min(100000, Math.max(0, gl.target)) : 0,
+          current: isNum(gl.current) ? Math.min(100000, Math.max(0, gl.current)) : 0,
+          unit: isStr(gl.unit) ? gl.unit.slice(0, 16) : "kg",
+          ...(kind ? { kind } : {}),
+          ...(isStr(gl.exerciseId) && gl.exerciseId ? { exerciseId: gl.exerciseId } : {}),
+          ...(isStr(gl.exerciseName) && gl.exerciseName.trim()
+            ? { exerciseName: gl.exerciseName.slice(0, 120) } : {}),
+          ...(isNum(gl.start) && gl.start > 0
+            ? { start: Math.min(500, gl.start) } : {}),
+        });
+      }
     }
     if (Array.isArray(g.customExercises)) for (const c of g.customExercises) {
       if (isObj(c) && isStr(c.id) && isStr(c.name) && c.name.trim() && isStr(c.primary))

@@ -178,6 +178,7 @@ export interface RemovedEntry {
 
 const cloneEntry = (e: GymSessionEntry): GymSessionEntry => ({
   exercise: e.exercise,
+  ...(e.exerciseId ? { exerciseId: e.exerciseId } : {}),
   sets: e.sets.map((s) => ({ ...s })),
 });
 
