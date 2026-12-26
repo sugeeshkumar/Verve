@@ -141,7 +141,7 @@
 .gym-quick .gym-note { color: var(--gym-muted); font-size: 13px; margin: 8px 2px 0; }
 .gym-credit { margin-top: 28px; font-size: 11px; line-height: 1.55; color: rgba(242, 236, 221, .45); }
 .gym-quick-msg { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.gym-undo {
+.gym-undo { border-radius: 14px;
   border: 1px solid rgba(224, 138, 76, .55); background: rgba(224, 138, 76, .16);
   color: var(--gym-ink); border-radius: 999px; padding: 6px 14px;
   font-weight: 700; font-size: 13px; cursor: pointer; min-height: 36px;
@@ -169,7 +169,7 @@
 .gym-block { display: block; }
 .gym-btn.danger { background: rgba(224, 138, 76, .18); color: #ffb59a; border: 1px solid rgba(224, 138, 76, .5); }
 a.gym-btn { text-decoration: none; display: inline-block; }
-a.gym-undo { text-decoration: none; }
+a.gym-undo { border-radius: 14px; text-decoration: none; }
 .gym-today-routine {
   margin-top: 16px; background: var(--gym-surface);
   border: 1px solid var(--gym-line); border-radius: 18px; padding: 16px;
@@ -597,7 +597,7 @@ a.gym-undo { text-decoration: none; }
 .gym-chips button.sel { background: linear-gradient(180deg, var(--gym-ember-hot), var(--gym-ember)); color: #1c0f04; }
 .gym-chips button { min-height: 44px; transition: all .18s; }
 .gym-chips button:active { transform: scale(.94); }
-.gym-undo { border-color: rgba(255, 138, 42, .55); background: rgba(255, 122, 26, .14); min-height: 44px; transition: all .18s; }
+.gym-undo { border-radius: 14px; border-color: rgba(255, 138, 42, .55); background: rgba(255, 122, 26, .14); min-height: 44px; transition: all .18s; }
 .gym-undo:active { transform: scale(.94); }
 .gym-quick-row input, .gym-search, .gym-set-row input,
 .gym-weekplan-day select, .gym-custom-form select, .gym-custom-form input,
@@ -681,3 +681,55 @@ a.gym-undo { text-decoration: none; }
   outline-offset: 2px;
 }
 [data-app="gym"] .gym-section { scroll-margin-top: 84px; }
+
+/* QA fixes (2026-12-26 screenshot): label overlap, tall oval Log
+   buttons, bottom-nav pill stretching, plan rows wrapping badly. */
+.gym-quick { margin-top: 22px; position: relative; }
+.gym-quick-label { margin-bottom: 10px; }
+.gym-start-btn { margin-bottom: 2px; }
+.gym-undo { border-radius: 14px;
+  height: 44px; min-height: 44px; flex: none; align-self: center;
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 0 16px; line-height: 1; white-space: nowrap;
+}
+.gym-today-routine li .gym-undo { border-radius: 14px; height: 44px; }
+.gym-tabs { align-items: center; }
+.gym-tabs a { padding: 7px 4px 6px; border-radius: 14px; line-height: 1.15; }
+.gym-tabs .gym-tab-icon { font-size: 17px; line-height: 1; }
+.gym-today-actions { display: inline-flex; gap: 8px; align-items: center; flex: none; }
+.gym-today-log li, .gym-plan-list li { flex-wrap: wrap; }
+.gym-entry-editor { flex-basis: 100%; margin-top: 8px; }
+.gym-entry-editor .gym-set-row { grid-template-columns: 40px 1fr 1fr 48px; }
+.gym-entry-editor .gym-delete { width: 48px; height: 50px; }
+@media (max-width: 560px) {
+  .gym-plan-list li { row-gap: 10px; }
+  .gym-plan-list .gym-plan-main { flex-basis: 100%; min-width: 0; }
+  .gym-plan-actions { margin-left: auto; }
+  .gym-routine-head { padding: 14px; }
+  .gym-week span { font-size: 10px; padding: 7px 1px; overflow-wrap: anywhere; }
+  .gym-stats-row b { font-size: 20px; }
+}
+
+/* Cardio */
+.gym-cardio { margin-top: 22px; }
+.gym-cardio-row {
+  display: grid; grid-template-columns: 1.5fr .7fr .7fr .8fr auto;
+  gap: 8px; align-items: stretch;
+}
+.gym-cardio-row select, .gym-cardio-row input {
+  width: 100%; min-width: 0; border: 1px solid var(--gym-line);
+  border-radius: 12px; background: rgba(0,0,0,.45); color: var(--gym-ink);
+  padding: 12px 10px; font-size: 15px; font-family: var(--sans); min-height: 48px;
+}
+.gym-cardio-row .gym-btn { padding: 12px 16px; }
+.gym-cardio-today { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.gym-cardio-today li {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: var(--gym-surface); border: 1px solid var(--gym-line);
+  border-radius: 12px; padding: 8px 8px 8px 14px;
+}
+@media (max-width: 560px) {
+  .gym-cardio-row { grid-template-columns: 1fr 1fr 1fr; }
+  .gym-cardio-row select { grid-column: span 2; }
+  .gym-cardio-row .gym-btn { grid-column: span 1; }
+}
