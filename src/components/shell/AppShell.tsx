@@ -14,7 +14,7 @@ import AmbientBackground from "@/components/shell/AmbientBackground";
 const NAV = [
   { href: "/", label: "Home", icon: "⌂" },
   { href: "/today", label: "Today", icon: "🌷" },
-  { href: "/week", label: "Week", icon: "🗓" },
+  { href: "/week", label: "Calendar", icon: "🗓" },
   { href: "/growth", label: "Growth", icon: "🌿" },
   { href: "/life", label: "Life", icon: "🪙" },
   { href: "/journal", label: "Journal", icon: "🪶" },
