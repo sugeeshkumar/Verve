@@ -9,6 +9,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
 import { usePlanner } from "@/components/planner/PlannerProvider";
@@ -19,6 +20,7 @@ import {
   weekByBody, weeklySets, type MuscleGroup, type RemovedEntry,
 } from "./muscles";
 import { nextInRotation, routineForWeekday, seedSugeeshPlan } from "./library";
+import { startFreestyleSession, startSessionFromRoutine } from "./session";
 
 const MuscleScene = dynamic(() => import("./MuscleScene"), {
   ssr: false,
@@ -31,6 +33,7 @@ const MuscleScene = dynamic(() => import("./MuscleScene"), {
 
 export default function GymDashboard() {
   const { state, patch, todayKey } = usePlanner();
+  const router = useRouter();
   const rootRef = useRef<HTMLDivElement>(null);
   const gym = state.gym;
 
@@ -141,6 +144,31 @@ export default function GymDashboard() {
     setUndo(null);
   };
 
+  useEffect(() => {
+    try {
+      const lit = sessionStorage.getItem("verve-gym-lit");
+      if (lit) {
+        sessionStorage.removeItem("verve-gym-lit");
+        setPulse({ group: lit as MuscleGroup, nonce: Date.now() });
+      }
+    } catch { /* ignore */ }
+  }, []);
+
+  const startRoutine = (routineId: string) => {
+    if (gym.activeSession) { router.push("/gym/session"); return; }
+    patch((s) => {
+      const r = s.gym.routines.find((x) => x.id === routineId);
+      if (r) startSessionFromRoutine(s.gym, r, todayKey, Date.now(), uid);
+      return s;
+    });
+    router.push("/gym/session");
+  };
+  const startFreestyle = () => {
+    if (!gym.activeSession)
+      patch((s) => { startFreestyleSession(s.gym, todayKey, Date.now(), uid); return s; });
+    router.push("/gym/session");
+  };
+
   const todaysEntries = gym.sessions
     .filter((s) => s.date === todayKey)
     .flatMap((s) => s.entries.map((entry, entryIndex) => ({
@@ -232,11 +260,30 @@ export default function GymDashboard() {
               );
             })}
           </ol>
+          <button
+            className="gym-btn gym-start-btn"
+            onClick={() => startRoutine(todaysRoutine.id)}
+          >
+            {gym.activeSession
+              ? `Resume workout · ${gym.activeSession.title}`
+              : `▶ Start ${todaysRoutine.name}`}
+          </button>
           <p className="gym-note">
-            Tap Log, add weight × reps × sets. The full session logger with
-            rest timer arrives in G3.
+            Guided sets with last-time weights and a rest timer — or tap Log
+            on an exercise to quick-type it instead.
           </p>
         </section>
+      )}
+
+      {gym.activeSession && !todaysRoutine && (
+        <button className="gym-btn gym-start-btn" data-gym-reveal onClick={() => router.push("/gym/session")}>
+          Resume workout · {gym.activeSession.title}
+        </button>
+      )}
+      {!gym.activeSession && (
+        <button className="gym-btn ghost gym-start-btn" data-gym-reveal onClick={startFreestyle}>
+          Start freestyle workout
+        </button>
       )}
 
       <form className="gym-quick" data-gym-reveal onSubmit={submitQuick}>
@@ -343,7 +390,12 @@ export default function GymDashboard() {
                   {r.exercises.map((e) => e.name).join(" · ")}
                 </div>
               </div>
-              <Link className="gym-undo" href="/gym/plan">Edit</Link>
+              <span className="gym-routine-actions">
+                <button className="gym-undo" onClick={() => startRoutine(r.id)}>
+                  {gym.activeSession ? "Resume" : "▶ Start"}
+                </button>
+                <Link className="gym-undo" href="/gym/plan">Edit</Link>
+              </span>
             </div>
           ))
         )}

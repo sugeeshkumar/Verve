@@ -5,17 +5,20 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { usePlanner } from "@/components/planner/PlannerProvider";
 import { uid, type GymRoutine } from "@/lib/store";
 import { GROUP_LABEL, groupsForExercise } from "./muscles";
 import {
   nextInRotation, searchLibrary, seedSugeeshPlan,
 } from "./library";
+import { startSessionFromRoutine } from "./session";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 export default function GymPlan() {
-  const { state, patch } = usePlanner();
+  const { state, patch, todayKey } = usePlanner();
+  const router = useRouter();
   const gym = state.gym;
   const [openId, setOpenId] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -29,6 +32,16 @@ export default function GymPlan() {
     setMsg(added
       ? `Added your 6-day plan (${added} routines), Mon–Sat assigned, Sun rest.`
       : "Your plan is already here — nothing duplicated.");
+  };
+
+  const startRoutine = (r: GymRoutine) => {
+    if (!gym.activeSession)
+      patch((s) => {
+        const routine = s.gym.routines.find((x) => x.id === r.id);
+        if (routine) startSessionFromRoutine(s.gym, routine, todayKey, Date.now(), uid);
+        return s;
+      });
+    router.push("/gym/session");
   };
 
   const createRoutine = () => {
@@ -259,6 +272,9 @@ export default function GymPlan() {
                   </div>
 
                   <div className="gym-field-row" style={{ marginTop: 14 }}>
+                    <button className="gym-btn" onClick={() => startRoutine(r)}>
+                      {gym.activeSession ? "Resume workout" : "▶ Start this routine"}
+                    </button>
                     <button
                       className="gym-btn ghost"
                       onClick={() => patch((s) => { s.gym.rotationNextId = r.id; return s; })}

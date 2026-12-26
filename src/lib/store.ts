@@ -92,10 +92,33 @@ export interface GymCustomExercise {
   primary: string; secondary: string[]; equipment: string; note?: string;
 }
 export interface GymSetLog { reps: number; weightKg: number; done: boolean; }
-export interface GymSessionEntry { exercise: string; sets: GymSetLog[]; }
+export interface GymSessionEntry {
+  exercise: string; sets: GymSetLog[];
+  exerciseId?: string; // G3: library catalogue id, when linked
+}
 export interface GymSession {
   id: string; date: string; // YYYY-MM-DD
   title: string; routineId?: string; entries: GymSessionEntry[];
+  durationMin?: number; // G3: logger sessions record how long they took
+}
+// G3: in-progress logger session. Lives in the gym slice so it survives
+// reload and rides along in export/import; finishing converts it into a
+// GymSession and clears it. Rest timer is timestamp-based (restEndsAt)
+// so backgrounding the tab doesn't drift it.
+export interface GymActiveEntry {
+  id: string; exercise: string;
+  exerciseId?: string; note?: string;
+  targetSets?: number; targetReps?: number; // 0/absent = blank
+  skipped?: boolean;
+  sets: GymSetLog[];
+}
+export interface GymActiveSession {
+  id: string; title: string; routineId?: string;
+  date: string; // YYYY-MM-DD the session started
+  startedAt: number; // epoch ms
+  entries: GymActiveEntry[];
+  restEndsAt?: number; // epoch ms, absent = no timer running
+  restTotalSeconds?: number;
 }
 export interface GymBodyWeight { id: string; date: string; kg: number; }
 export interface GymGoal { id: string; title: string; target: number; current: number; unit: string; }
@@ -109,6 +132,7 @@ export interface GymState {
   customExercises: GymCustomExercise[]; // G2, additive
   weekPlan: (string | null)[]; // G2: routineId per Mon..Sun, null = rest
   rotationNextId?: string; // G2: next routine in rotation pointer
+  activeSession?: GymActiveSession; // G3: in-progress logger session
 }
 export const emptyGym = (): GymState => ({
   routines: [], sessions: [], bodyWeight: [], goals: [],
@@ -362,10 +386,13 @@ export function validateAndMigrate(input: unknown): ValidationResult {
           id: ses.id, date: ses.date,
           title: isStr(ses.title) ? ses.title : "Workout",
           ...(isStr(ses.routineId) ? { routineId: ses.routineId } : {}),
+          ...(isNum(ses.durationMin) && ses.durationMin > 0
+            ? { durationMin: Math.min(1440, Math.round(ses.durationMin)) } : {}),
           entries: (Array.isArray(ses.entries) ? ses.entries : [])
             .filter((e): e is Record<string, unknown> => isObj(e) && isStr(e.exercise))
             .map((e) => ({
               exercise: e.exercise as string,
+              ...(isStr(e.exerciseId) && e.exerciseId ? { exerciseId: e.exerciseId } : {}),
               sets: (Array.isArray(e.sets) ? e.sets : [])
                 .filter((x): x is Record<string, unknown> => isObj(x))
                 .map((x) => ({
@@ -407,6 +434,42 @@ export function validateAndMigrate(input: unknown): ValidationResult {
       });
     if (isStr(g.rotationNextId) && gym.routines.some((r) => r.id === g.rotationNextId))
       gym.rotationNextId = g.rotationNextId;
+    if (isObj(g.activeSession)) {
+      const a = g.activeSession;
+      const clampSet = (x: Record<string, unknown>): GymSetLog => ({
+        reps: isNum(x.reps) ? Math.min(1000, Math.max(0, Math.round(x.reps))) : 0,
+        weightKg: isNum(x.weightKg) ? Math.min(1000, Math.max(0, x.weightKg)) : 0,
+        done: x.done === true,
+      });
+      if (isStr(a.id) && isStr(a.date) && /^\d{4}-\d{2}-\d{2}$/.test(a.date)
+          && isNum(a.startedAt) && a.startedAt > 0) {
+        gym.activeSession = {
+          id: a.id,
+          title: isStr(a.title) && a.title.trim() ? a.title : "Workout",
+          ...(isStr(a.routineId) ? { routineId: a.routineId } : {}),
+          date: a.date,
+          startedAt: a.startedAt,
+          entries: (Array.isArray(a.entries) ? a.entries : [])
+            .filter((e): e is Record<string, unknown> =>
+              isObj(e) && isStr(e.exercise) && (e.exercise as string).trim() !== "")
+            .map((e) => ({
+              id: isStr(e.id) ? e.id : uid(),
+              exercise: e.exercise as string,
+              ...(isStr(e.exerciseId) && e.exerciseId ? { exerciseId: e.exerciseId } : {}),
+              ...(isStr(e.note) && e.note ? { note: e.note } : {}),
+              ...(isNum(e.targetSets) ? { targetSets: Math.min(20, Math.max(1, Math.round(e.targetSets))) } : {}),
+              ...(isNum(e.targetReps) ? { targetReps: Math.min(100, Math.max(0, Math.round(e.targetReps))) } : {}),
+              ...(e.skipped === true ? { skipped: true } : {}),
+              sets: (Array.isArray(e.sets) ? e.sets : [])
+                .filter((x): x is Record<string, unknown> => isObj(x))
+                .map(clampSet),
+            })),
+          ...(isNum(a.restEndsAt) && a.restEndsAt > 0 ? { restEndsAt: a.restEndsAt } : {}),
+          ...(isNum(a.restTotalSeconds) && a.restTotalSeconds > 0
+            ? { restTotalSeconds: Math.min(3600, Math.round(a.restTotalSeconds)) } : {}),
+        };
+      }
+    }
     if (isObj(g.settings)) {
       gym.settings = {
         units: g.settings.units === "lb" ? "lb" : "kg",
