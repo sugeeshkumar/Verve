@@ -18,6 +18,7 @@ import {
   SectionHeading, fmtDate, inr,
 } from "@/components/ui/primitives";
 import { useHomeMotion } from "./homeMotion";
+import QuickUpdate from "./QuickUpdate";
 import {
   addDays, doneCount, emptyDay, fromKey, greetingForHour, levelFor,
   habitConsistency, nextPlanDate, plansForDay, streakFor, toKey, totalXp, uid,
@@ -161,6 +162,8 @@ export default function HomeView() {
           </div>
         </motion.div>
       </motion.header>
+
+      <div data-home-reveal><QuickUpdate /></div>
 
       {/* ── important dates: dashboard shows them only on the day ─────── */}
       {todaysPlans.length > 0 && (

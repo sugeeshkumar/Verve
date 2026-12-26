@@ -1245,3 +1245,29 @@ a.coming-up-item:hover { text-decoration: underline; }
   .notebook.editing .notebook-editor { display: flex; }
   .notebook-back { display: block; }
 }
+
+/* ── Quick update widget (Home) ─────────────────────────────────────── */
+.quick-update { display: flex; flex-direction: column; gap: 14px; }
+.quick-update-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.quick-next { font-size: 13.5px; color: var(--ink); text-decoration: none; background: var(--accent-soft); border-radius: 999px; padding: 5px 12px; }
+.quick-next.muted { color: var(--muted); }
+.quick-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.quick-block { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.quick-label { font-size: 12.5px; font-weight: 650; color: var(--muted); }
+.quick-water { display: flex; align-items: center; gap: 8px; }
+.quick-water > button { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 18px; cursor: pointer; flex: none; }
+.quick-drops { display: flex; gap: 3px; flex-wrap: wrap; }
+.quick-drops i { width: 9px; height: 13px; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; background: var(--surface-2); border: 1px solid var(--line); }
+.quick-drops i.on { background: #7FB3C8; border-color: #7FB3C8; }
+.quick-moods { display: flex; gap: 4px; }
+.quick-moods button { border: 1px solid transparent; background: transparent; font-size: 21px; padding: 3px 5px; border-radius: 12px; cursor: pointer; filter: grayscale(.55); opacity: .75; }
+.quick-moods button.sel { background: var(--accent-soft); border-color: var(--accent); filter: none; opacity: 1; transform: scale(1.12); }
+.quick-energy { display: flex; align-items: flex-end; gap: 5px; height: 34px; }
+.quick-energy button { width: 22px; border: 1px solid var(--line); border-radius: 6px 6px 3px 3px; background: var(--surface-2); cursor: pointer; padding: 0; }
+.quick-energy button.on { background: var(--warm); border-color: var(--warm); }
+.quick-habits { display: flex; flex-wrap: wrap; gap: 7px; }
+.quick-habit { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 7px 13px; cursor: pointer; }
+.quick-habit.done { background: var(--accent-soft); border-color: var(--accent); }
+@media (max-width: 640px) {
+  .quick-row { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+}
