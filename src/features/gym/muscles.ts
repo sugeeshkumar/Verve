@@ -3,7 +3,7 @@
 // recovery body map and day-score. No React imports so node tests can
 // exercise it. The 2D body map (BodyMap.tsx) is original artwork.
 
-import type { GymCustomExercise, GymRoutine, GymSession, GymSessionEntry, GymSetLog } from "@/lib/store";
+import type { GymActiveSession, GymCustomExercise, GymRoutine, GymSession, GymSessionEntry, GymSetLog } from "@/lib/store";
 import { matchLibraryExercise } from "./library.ts";
 import { displayToKg, fmtWeight, type WeightUnit } from "./units.ts";
 
@@ -317,9 +317,50 @@ export function litGroupCount(sets: Record<MuscleGroup, number>): number {
   return MUSCLE_GROUPS.filter((g) => sets[g] > 0).length;
 }
 
-/** Sets left in today's routine: planned target sets minus done sets
- *  logged today under matching exercise names (case-insensitive).
- *  Extra logged sets on an exercise don't eat other exercises' targets. */
+/** Entries that count toward a routine's checklist today: only sets
+ *  logged today in sessions belonging to that routine
+ *  (session.routineId === routineId), plus the in-progress active
+ *  session when it is that routine. Quick-log, freestyle and
+ *  other-routine sessions never tick this routine — even when the
+ *  exercise name matches (e.g. Cable Push Down done in today's
+ *  Circuit must not tick tomorrow's Push 1). Consistent even when
+ *  the routine is today's assigned workout: quick-logging the same
+ *  exercise does not tick it; start the workout to tick it. */
+export function routineEntriesToday(
+  sessions: GymSession[],
+  activeSession: GymActiveSession | undefined,
+  routineId: string,
+  todayKey: string
+): GymSessionEntry[] {
+  const entries = sessions
+    .filter((s) => s.date === todayKey && s.routineId === routineId)
+    .flatMap((s) => s.entries);
+  if (activeSession?.routineId === routineId) {
+    entries.push(...activeSession.entries
+      .filter((e) => !e.skipped)
+      .map((e) => ({ exercise: e.exercise, sets: e.sets,
+        ...(e.exerciseId ? { exerciseId: e.exerciseId } : {}) })));
+  }
+  return entries;
+}
+
+/** Checklist tick for one routine exercise: target working sets done
+ *  in routineEntriesToday (warm-ups never tick). */
+export function routineExerciseDone(
+  exercise: { name: string; sets: number },
+  routineEntries: GymSessionEntry[]
+): boolean {
+  if (exercise.sets <= 0) return false;
+  const logged = routineEntries
+    .filter((e) => e.exercise.toLowerCase() === exercise.name.toLowerCase())
+    .reduce((n, e) => n + workingSets(e.sets).length, 0);
+  return logged >= exercise.sets;
+}
+
+/** Sets left in a routine: planned target sets minus done sets in
+ *  routineEntriesToday under matching exercise names
+ *  (case-insensitive). Extra logged sets on an exercise don't eat
+ *  other exercises' targets. */
 export function setsLeftToday(
   routineExercises: { name: string; sets: number }[],
   todaysEntries: GymSessionEntry[]

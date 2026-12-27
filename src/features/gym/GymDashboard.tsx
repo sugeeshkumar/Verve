@@ -14,7 +14,8 @@ import { uid, type GymSessionEntry } from "@/lib/store";
 import {
   GROUP_LABEL, MUSCLE_GROUPS, dayScore, entrySummary, groupsForExercise,
   nextMuscle, parseQuickLog, removeEntryAt, removeMatchingEntry,
-  restoreEntry, setsLeftCopy, setsLeftToday, setsOnDay, weekDayLabels, weeklySets,
+  restoreEntry, routineEntriesToday, routineExerciseDone, setsLeftCopy,
+  setsLeftToday, setsOnDay, weekDayLabels, weeklySets,
   type MuscleGroup, type RemovedEntry,
 } from "./muscles";
 import { muscleRecovery, unassignedExercises } from "./body";
@@ -256,6 +257,11 @@ export default function GymDashboard() {
   const weekday = (new Date(todayKey + "T12:00:00").getDay() + 6) % 7;
   const todaysRoutine = routineForWeekday(gym, weekday) ?? nextInRotation(gym);
   const routineIsAssigned = Boolean(routineForWeekday(gym, weekday));
+  // Checklist ticks/sets count only this routine's own sessions today
+  // (+ its active session) — quick log / other workouts don't tick it.
+  const routineEntries = todaysRoutine
+    ? routineEntriesToday(gym.sessions, gym.activeSession, todaysRoutine.id, todayKey)
+    : [];
 
   return (
     <div ref={rootRef}>
@@ -310,7 +316,7 @@ export default function GymDashboard() {
               <small>{routineIsAssigned ? "Today" : "Next in rotation"}</small>
               <h2>{todaysRoutine.name}{todaysRoutine.focus ? ` — ${todaysRoutine.focus}` : ""}</h2>
               {(() => {
-                const sl = setsLeftToday(todaysRoutine.exercises, todaysEntries.map((t) => t.entry));
+                const sl = setsLeftToday(todaysRoutine.exercises, routineEntries);
                 return (
                   <p className="gym-sets-left" role="status">
                     {setsLeftCopy(sl, todaysRoutine.name)}
@@ -322,8 +328,7 @@ export default function GymDashboard() {
           </div>
           <ol>
             {todaysRoutine.exercises.map((e) => {
-              const doneToday = todaysEntries.some(
-                (t) => t.entry.exercise.toLowerCase() === e.name.toLowerCase());
+              const doneToday = routineExerciseDone(e, routineEntries);
               return (
                 <li key={e.id} className={doneToday ? "done" : ""}>
                   <span aria-hidden="true">{doneToday ? "✓" : "○"}</span>
@@ -346,7 +351,8 @@ export default function GymDashboard() {
           </button>
           <p className="gym-note">
             Tap Start, lift, tick each set done. Weights from last time
-            are filled in for you.
+            are filled in for you. Ticks count sets logged in this
+            workout — quick log and other workouts don't tick it.
           </p>
         </section>
       )}

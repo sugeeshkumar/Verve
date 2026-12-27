@@ -1,7 +1,7 @@
 "use client";
 
 // GymProgress — /gym/progress (G4): history, PR board, progression
-// charts, weekly volume + muscle trend, consistency heatmap/streaks,
+// charts, sets-per-week muscle trend, consistency heatmap/streaks,
 // body weight and fitness goals. Everything derives from real logged
 // sessions; charts are hand-rolled SVG/divs in botanical-iron style
 // (no chart library). Honest empty states throughout.
@@ -170,7 +170,6 @@ export default function GymProgress() {
   const [goalMsg, setGoalMsg] = useState<string | null>(null);
 
   const hasSessions = gym.sessions.length > 0;
-  const thisWeek = trend[trend.length - 1];
 
   const deleteSession = (sessionId: string) => {
     const { removed } = removeSession(gym.sessions, sessionId);
@@ -331,7 +330,7 @@ export default function GymProgress() {
         </p>
       )}
 
-      <div className="gym-grid">
+      <div className="gym-grid gym-grid-3">
         <div className="gym-card">
           <small>Workouts</small>
           <div className="gym-big">{streak.totalSessions}</div>
@@ -346,14 +345,6 @@ export default function GymProgress() {
             {streak.currentDayStreak > 0
               ? `${streak.currentDayStreak}-day run · longest ${streak.longestDayStreak} days`
               : `Longest run ${streak.longestDayStreak} days`}
-          </div>
-        </div>
-        <div className="gym-card">
-          <small>Total weight moved this week</small>
-          <div className="gym-big">{fmtVolume(thisWeek?.volumeKg ?? 0, unit)}</div>
-          <div className="gym-note">
-            {thisWeek?.sets ?? 0} sets · every set's weight × reps, added up
-            (60 {unit} × 8 reps = 480)
           </div>
         </div>
         <div className="gym-card">
@@ -399,17 +390,11 @@ export default function GymProgress() {
         )}
       </section>
 
-      {/* Weekly volume + muscle trend */}
-      <section className="gym-section" aria-label="Weekly volume">
-        <h2>Total weight moved each week</h2>
+      {/* Sets-per-week muscle trend */}
+      <section className="gym-section" aria-label="Sets per week">
+        <h2>Sets per week — {GROUP_LABEL[trendGroup]}</h2>
         {hasSessions ? (
           <>
-            <BarChart unit={unit} data={trend.map((w) => ({
-              label: fmtDate(w.weekStart),
-              value: Math.round(kgToDisplay(w.volumeKg, unit)),
-            }))} />
-            <p className="gym-note">Total weight moved per week — weight × reps for every done set, added up.</p>
-            <h3 className="gym-subhead">Sets per week — {GROUP_LABEL[trendGroup]}</h3>
             <div className="gym-chips" role="group" aria-label="Muscle group">
               {MUSCLE_GROUPS.map((g) => (
                 <button key={g} type="button"
@@ -430,7 +415,7 @@ export default function GymProgress() {
             </p>
           </>
         ) : (
-          <div className="gym-empty">Weekly volume appears after your first logged sets.</div>
+          <div className="gym-empty">Sets per week appears after your first logged sets.</div>
         )}
       </section>
 

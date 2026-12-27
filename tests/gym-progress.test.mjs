@@ -248,3 +248,13 @@ test("validation: goal kinds/bodyweight sanitised, old backups import", () => {
   assert.deepEqual(round.state.gym.bodyWeight, res.state.gym.bodyWeight);
   assert.equal(emptyGym().goals.length, 0);
 });
+
+test("Progress has no Total weight moved card or weekly graph (Sugeesh 2026-12-27)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../src/features/gym/GymProgress.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(src, /Total weight moved/);
+  assert.doesNotMatch(src, /Weekly volume/);
+  // Sets-per-week muscle trend and volume maths elsewhere stay.
+  assert.match(src, /Sets per week/);
+  assert.match(src, /fmtVolume\(stats\.volumeKg/); // history rows
+});

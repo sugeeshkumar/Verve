@@ -5,7 +5,7 @@ import {
   muscleRecovery, platePlan, repRangeRecords, compareLastTwo,
   oneRmTable, unassignedExercises,
 } from "../src/features/gym/body.ts";
-import { weeklySets, setsOnDay, setsLeftToday } from "../src/features/gym/muscles.ts";
+import { weeklySets, setsOnDay, setsLeftToday, routineEntriesToday, routineExerciseDone } from "../src/features/gym/muscles.ts";
 import { prBoard, sessionStats } from "../src/features/gym/progress.ts";
 import { activeCounts, summarizeActive } from "../src/features/gym/session.ts";
 import { emptyGym, validateAndMigrate, defaultState } from "../src/lib/store.ts";
@@ -143,4 +143,51 @@ test("setsLeftCopy: zero-exercise routine is never 'complete'", async () => {
   assert.match(setsLeftCopy({ planned: 12, done: 12, left: 0 }, "Push"), /All 12 sets done/);
   assert.equal(setsLeftCopy({ planned: 12, done: 5, left: 7 }, "Push"), "7 sets left · 5/12 done");
   assert.equal(setsLeftCopy({ planned: 3, done: 2, left: 1 }, "Push"), "1 set left · 2/3 done");
+});
+
+test("checklist: other-routine sets today don't tick tomorrow's routine", () => {
+  // Sugeesh 2026-12-27: Cable Push Down logged in today's Circuit must
+  // not tick Day 1 Push 1 (next in rotation) or eat its 27 sets.
+  const push1 = [
+    { name: "Skullcrushers", sets: 3 }, { name: "DB/Cable Overhead Tri Extn", sets: 3 },
+    { name: "BB Bench Press", sets: 3 }, { name: "Inc DB Press", sets: 3 },
+    { name: "Inc DB Flies", sets: 3 }, { name: "High Pulley Cable/ Machine Flies", sets: 3 },
+    { name: "Kickback", sets: 3 }, { name: "Cable Push Down", sets: 3 },
+    { name: "Reverse Push Down", sets: 3 },
+  ];
+  const sessions = [
+    { id: "c", date: "2026-12-27", title: "Circuit", routineId: "circuit",
+      entries: [{ exercise: "Cable Push Down", sets: [set(20, 12), set(20, 12), set(20, 10)] }] },
+    { id: "q", date: "2026-12-27", title: "Quick log",
+      entries: [{ exercise: "BB Bench Press", sets: [set(60, 8)] }] },
+  ];
+  const entries = routineEntriesToday(sessions, undefined, "push1", "2026-12-27");
+  assert.deepEqual(entries, []);
+  assert.deepEqual(setsLeftToday(push1, entries), { planned: 27, done: 0, left: 27 });
+  assert.equal(routineExerciseDone(push1[7], entries), false);
+});
+
+test("checklist: routine's own session + active session tick it", () => {
+  const push1 = [{ name: "Cable Push Down", sets: 3 }, { name: "Kickback", sets: 3 }];
+  const sessions = [
+    { id: "p", date: "2026-12-28", title: "Day 1 · Push 1", routineId: "push1",
+      entries: [{ exercise: "Cable Push Down", sets: [set(20, 12), set(20, 12), set(20, 10)] }] },
+    { id: "old", date: "2026-12-21", title: "Day 1 · Push 1", routineId: "push1",
+      entries: [{ exercise: "Kickback", sets: [set(10, 12), set(10, 12), set(10, 12)] }] },
+  ];
+  let entries = routineEntriesToday(sessions, undefined, "push1", "2026-12-28");
+  assert.equal(routineExerciseDone(push1[0], entries), true);
+  assert.equal(routineExerciseDone(push1[1], entries), false); // last week doesn't count
+  assert.deepEqual(setsLeftToday(push1, entries), { planned: 6, done: 3, left: 3 });
+  // Active session for the same routine counts; another routine's doesn't.
+  const active = { id: "a", title: "Day 1 · Push 1", routineId: "push1",
+    date: "2026-12-28", startedAt: 0,
+    entries: [{ id: "e", exercise: "Kickback",
+      sets: [set(10, 12), set(10, 12), { weightKg: 10, reps: 12, done: false }] },
+      { id: "s", exercise: "Cable Push Down", skipped: true, sets: [set(20, 12)] }] };
+  entries = routineEntriesToday(sessions, active, "push1", "2026-12-28");
+  assert.deepEqual(setsLeftToday(push1, entries), { planned: 6, done: 5, left: 1 });
+  assert.equal(routineExerciseDone(push1[1], entries), false); // 2/3 not ticked yet
+  assert.deepEqual(
+    routineEntriesToday([], { ...active, routineId: "circuit" }, "push1", "2026-12-28"), []);
 });

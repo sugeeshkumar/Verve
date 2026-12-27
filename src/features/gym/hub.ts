@@ -12,7 +12,8 @@
 
 import type { GymState } from "@/lib/store";
 import {
-  bodyLitPercent, litGroupCount, setsLeftToday, weeklySets,
+  bodyLitPercent, litGroupCount, routineEntriesToday, setsLeftToday,
+  weeklySets,
 } from "./muscles.ts";
 import { nextInRotation, routineForWeekday } from "./library.ts";
 import { streaks } from "./progress.ts";
@@ -85,9 +86,10 @@ export function gymHubSummary(gym: GymState, todayKey: string): GymHubSummary {
     };
   }
 
-  const todaysEntries = gym.sessions
-    .filter((s) => s.date === todayKey).flatMap((s) => s.entries);
-  const setsToday = setsLeftToday(next.exercises, todaysEntries);
+  // Same semantics as Gym Today: only this routine's own sessions
+  // today count — quick log / other workouts don't eat its sets.
+  const setsToday = setsLeftToday(next.exercises,
+    routineEntriesToday(gym.sessions, gym.activeSession, next.id, todayKey));
   const when = assigned ? "Today" : "Next in rotation";
   return {
     ...base, state: "ready", sets: setsToday, resumeTitle: null,
