@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { validateAndMigrate, defaultState, emptyGym } from "../src/lib/store.ts";
-import { seedSugeeshPlan } from "../src/features/gym/library.ts";
+import { nextInRotation, seedSugeeshPlan } from "../src/features/gym/library.ts";
 import {
   activeCounts, addExerciseToActive, adjustRest, clearRest,
   detectPRs, discardActiveSession, finishActiveSession,
@@ -78,6 +78,7 @@ test("finish commits done sets only, duration, rotation advance, clears active",
   assert.equal(result.summary.volumeKg, 150 * 12 * 3);
   assert.ok(result.summary.musclesLit.includes("legs"));
   assert.equal(gym.rotationNextId, gym.routines[3].id); // Day 4 next
+  assert.equal(nextInRotation(gym).id, gym.routines[3].id); // pointer wins
 });
 
 test("finish with nothing ticked keeps the active session", () => {
