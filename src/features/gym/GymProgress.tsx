@@ -27,6 +27,7 @@ import {
 import {
   displayToKg, fmtVolume, fmtWeight, fmtWeightDelta, kgToDisplay,
 } from "./units";
+import { compareLastTwo, oneRmTable, repRangeRecords } from "./body";
 
 const fmtDate = (d: string) =>
   new Date(d + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -339,7 +340,7 @@ export default function GymProgress() {
           </div>
         </div>
         <div className="gym-card">
-          <small>Week streak</small>
+          <small>Weeks in a row</small>
           <div className="gym-big">{streak.currentWeekStreak} wk</div>
           <div className="gym-note">
             {streak.currentDayStreak > 0
@@ -348,7 +349,7 @@ export default function GymProgress() {
           </div>
         </div>
         <div className="gym-card">
-          <small>Volume this week</small>
+          <small>Lifted this week</small>
           <div className="gym-big">{fmtVolume(thisWeek?.volumeKg ?? 0, unit)}</div>
           <div className="gym-note">{thisWeek?.sets ?? 0} sets lifted</div>
         </div>
@@ -366,7 +367,7 @@ export default function GymProgress() {
 
       {/* Consistency */}
       <section className="gym-section" aria-label="Consistency">
-        <h2>Consistency</h2>
+        <h2>Showing up</h2>
         {hasSessions ? (
           <>
             <div className="gym-heat" role="img"
@@ -397,7 +398,7 @@ export default function GymProgress() {
 
       {/* Weekly volume + muscle trend */}
       <section className="gym-section" aria-label="Weekly volume">
-        <h2>Weekly volume</h2>
+        <h2>How much you lift each week</h2>
         {hasSessions ? (
           <>
             <BarChart unit={unit} data={trend.map((w) => ({
@@ -432,7 +433,7 @@ export default function GymProgress() {
 
       {/* Exercise progression */}
       <section className="gym-section" aria-label="Exercise progression">
-        <h2>Strength progression</h2>
+        <h2>Getting stronger?</h2>
         {trained.length ? (
           <>
             <label className="gym-quick-label" htmlFor="gym-exercise-pick">Exercise</label>
@@ -461,6 +462,39 @@ export default function GymProgress() {
                   { label: "Est. 1RM", color: "#a6b596",
                     points: series.map((p) => ({ date: p.date, value: kgToDisplay(p.best1RMKg, unit) })) },
                 ]} />
+                {(() => {
+                  const cmp = compareLastTwo(gym.sessions, exerciseKey ?? "");
+                  const recs = repRangeRecords(gym.sessions, exerciseKey ?? "");
+                  const best1 = Math.max(...series.map((p) => p.best1RMKg));
+                  return (
+                    <div className="gym-compare">
+                      {cmp && (
+                        <p className="gym-note" role="status">
+                          Last time ({fmtDate(cmp.latest.date)}): top {fmtWeight(cmp.latest.topKg, unit)},
+                          {" "}{fmtVolume(cmp.latest.volumeKg, unit)} total — vs {fmtDate(cmp.previous.date)}:{" "}
+                          {cmp.topDeltaKg > 0 ? `+${fmtWeight(cmp.topDeltaKg, unit)} heavier` :
+                            cmp.topDeltaKg < 0 ? `${fmtWeight(Math.abs(cmp.topDeltaKg), unit)} lighter` : "same top weight"},
+                          {" "}{cmp.volumeDeltaKg >= 0 ? "+" : "−"}{fmtVolume(Math.abs(cmp.volumeDeltaKg), unit)} volume.
+                        </p>
+                      )}
+                      {recs.length > 0 && (
+                        <p className="gym-note">
+                          Best by reps: {recs.map((r) =>
+                            `${r.label} ${fmtWeight(r.bestKg, unit)}×${r.reps}`).join(" · ")}
+                        </p>
+                      )}
+                      {best1 > 0 && (
+                        <details className="gym-onerm">
+                          <summary>What % of my max is this? (est. 1RM {fmtWeight(best1, unit)})</summary>
+                          <p className="gym-note">
+                            {oneRmTable(best1).map((r) =>
+                              `${r.pct}% = ${fmtWeight(r.kg, unit)}`).join(" · ")}
+                          </p>
+                        </details>
+                      )}
+                    </div>
+                  );
+                })()}
                 <p className="gym-note">
                   {exerciseName}: top set {fmtWeight(series[series.length - 1].topWeightKg, unit)}
                   {" "}({fmtDate(series[series.length - 1].date)}) · best est. 1RM{" "}
@@ -483,7 +517,7 @@ export default function GymProgress() {
 
       {/* PRs */}
       <section className="gym-section" aria-label="Personal records">
-        <h2>Personal records</h2>
+        <h2>Your best lifts</h2>
         {events.length > 0 && (
           <div className="gym-pr-events">
             {events.map((ev, i) => (
@@ -576,7 +610,7 @@ export default function GymProgress() {
 
       {/* Goals */}
       <section className="gym-section" aria-label="Fitness goals">
-        <h2>Fitness goals</h2>
+        <h2>Goals</h2>
         {gym.goals.length ? (
           <div className="gym-goals">
             {gym.goals.map((goal) => {
@@ -828,8 +862,8 @@ export default function GymProgress() {
       </section>
 
       {/* Forge settings (G5) */}
-      <section className="gym-section" id="gym-settings" aria-label="Forge settings">
-        <h2>Forge settings</h2>
+      <section className="gym-section" id="gym-settings" aria-label="Settings">
+        <h2>Settings</h2>
 
         <h3 className="gym-subhead">Weight units</h3>
         <div className="gym-chips" role="group" aria-label="Weight units">
@@ -893,24 +927,6 @@ export default function GymProgress() {
           {gym.settings.restSeconds}s.
         </p>
 
-        <h3 className="gym-subhead">Muscle model opens on</h3>
-        <div className="gym-chips" role="group" aria-label="Model default view">
-          {(["front", "back"] as const).map((v) => (
-            <button key={v} type="button"
-              className={(gym.settings.modelView ?? "front") === v ? "sel" : ""}
-              aria-pressed={(gym.settings.modelView ?? "front") === v}
-              onClick={() => {
-                patch((s) => {
-                  if (v === "back") s.gym.settings.modelView = "back";
-                  else delete s.gym.settings.modelView;
-                  return s;
-                });
-                setSettingsMsg(`Muscle model will open on the ${v}.`);
-              }}>
-              {v === "front" ? "Front" : "Back"}
-            </button>
-          ))}
-        </div>
 
         {settingsMsg && <p className="gym-note" role="status">{settingsMsg}</p>}
       </section>

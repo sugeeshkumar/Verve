@@ -87,7 +87,7 @@ export default function GymPlan() {
     <div>
       <div className="gym-hero">
         <h1>Plan</h1>
-        <p className="gym-sub">Your split, your week. Routines feed Today and the muscle map.</p>
+        <p className="gym-sub">Your workouts for the week. Tap a workout to change its exercises — or just press Start on Today.</p>
       </div>
 
       {!hasSeeded && (
@@ -104,7 +104,7 @@ export default function GymPlan() {
 
       {gym.routines.length > 0 && (
         <section className="gym-section" aria-label="Weekly assignment">
-          <h2>This week</h2>
+          <h2>Which workout on which day?</h2>
           <div className="gym-weekplan">
             {DAYS.map((d, i) => (
               <label key={d} className="gym-weekplan-day">
@@ -135,8 +135,8 @@ export default function GymPlan() {
 
       <section className="gym-section" aria-label="Routines">
         <div className="gym-section-head">
-          <h2>Routines</h2>
-          <button className="gym-btn ghost" onClick={createRoutine}>+ New routine</button>
+          <h2>Your workouts</h2>
+          <button className="gym-btn ghost" onClick={createRoutine}>+ New workout</button>
         </div>
         {gym.routines.length === 0 && (
           <div className="gym-empty">No routines yet. Add your plan above, or create one from scratch.</div>

@@ -1,10 +1,7 @@
 // muscles.ts — pure Gym domain logic: muscle groups, exercise→group
-// inference, quick-type log parsing, weekly volume, next-muscle and
-// day-score. No React/Three imports so node tests can exercise it.
-//
-// The 3D model (human-muscle-rig, CC BY 4.0 — see NOTICE.md) is one
-// skinned mesh; each structure owns a palette UV cell (u = cell/512).
-// CELL_CODES maps cell → training group / layer for the glow shader.
+// inference, quick-type log parsing, weekly volume, next-muscle,
+// recovery body map and day-score. No React imports so node tests can
+// exercise it. The 2D body map (BodyMap.tsx) is original artwork.
 
 import type { GymCustomExercise, GymSession, GymSessionEntry, GymSetLog } from "@/lib/store";
 import { matchLibraryExercise } from "./library.ts";
@@ -15,14 +12,15 @@ export const MUSCLE_GROUPS = [
 ] as const;
 export type MuscleGroup = (typeof MUSCLE_GROUPS)[number];
 
+/** Working sets count toward stats; warm-up sets (W) never do. */
+export const isWorkingSet = (s: GymSetLog) => s.done && !s.warmup;
+export const workingSets = (sets: GymSetLog[]) => sets.filter(isWorkingSet);
+
 export const GROUP_LABEL: Record<MuscleGroup, string> = {
   chest: "Chest", back: "Back", shoulders: "Shoulders", arms: "Arms",
   core: "Core", glutes: "Glutes", legs: "Legs",
 };
 
-/** Cell codes: 0 unmapped muscle, 1–7 = MUSCLE_GROUPS index+1,
- *  8 bone, 9 connective/tendon, 10 shell (head/hands/feet). */
-export const CELL_CODES: readonly number[] = [8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 2, 2, 5, 5, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 10, 10, 10, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
 // ── exercise → muscle groups (primary first, then secondaries) ──────
 const RULES: [RegExp, MuscleGroup[]][] = [
@@ -113,7 +111,7 @@ export function weeklySets(
     if (s.date < start || s.date >= end) continue;
     for (const e of s.entries) {
       const groups = groupsForExercise(e.exercise, customs);
-      const done = e.sets.filter((x) => x.done).length;
+      const done = workingSets(e.sets).length;
       groups.forEach((g, i) => { out[g] += done * (i === 0 ? 1 : 0.5); });
     }
   }
@@ -146,7 +144,7 @@ export function weekByBody(
       for (const e of s.entries) {
         const [primary] = groupsForExercise(e.exercise, customs);
         if (primary)
-          counts.set(primary, (counts.get(primary) ?? 0) + e.sets.filter((x) => x.done).length);
+          counts.set(primary, (counts.get(primary) ?? 0) + workingSets(e.sets).length);
       }
     let best: MuscleGroup | null = null;
     for (const [g, n] of counts) if (!best || n > (counts.get(best) ?? 0)) best = g;
@@ -173,7 +171,7 @@ export function dayScore(input: {
 export function setsOnDay(sessions: GymSession[], dateKey: string): number {
   return sessions
     .filter((s) => s.date === dateKey)
-    .reduce((n, s) => n + s.entries.reduce((m, e) => m + e.sets.filter((x) => x.done).length, 0), 0);
+    .reduce((n, s) => n + s.entries.reduce((m, e) => m + workingSets(e.sets).length, 0), 0);
 }
 
 // ── log removal / restore (undo + delete) ────────────────────────────
@@ -194,7 +192,7 @@ const sameEntry = (a: GymSessionEntry, b: GymSessionEntry) =>
   a.exercise === b.exercise &&
   a.sets.length === b.sets.length &&
   a.sets.every((s, i) =>
-    s.reps === b.sets[i].reps && s.weightKg === b.sets[i].weightKg && s.done === b.sets[i].done);
+    s.reps === b.sets[i].reps && s.weightKg === b.sets[i].weightKg && s.done === b.sets[i].done && Boolean(s.warmup) === Boolean(b.sets[i].warmup));
 
 /** Remove the entry at entryIndex from a session; drops the session if
  *  it becomes empty. Returns the removed snapshot for undo/restore. */
@@ -250,15 +248,17 @@ export function restoreEntry(
 export function entrySummary(
   entry: GymSessionEntry, unit: WeightUnit = "kg"
 ): string {
-  const done = entry.sets;
-  if (done.length === 0) return "no sets";
+  const done = workingSets(entry.sets);
+  const warm = entry.sets.filter((s) => s.done && s.warmup).length;
+  const suffix = warm ? ` (+${warm} warm-up)` : "";
+  if (done.length === 0) return warm ? `${warm} warm-up set${warm === 1 ? "" : "s"}` : "no sets";
   const uniform = done.every((s) => s.reps === done[0].reps && s.weightKg === done[0].weightKg);
   if (uniform) {
     const w = done[0].weightKg > 0 ? `${fmtWeight(done[0].weightKg, unit)} × ` : "";
-    return `${w}${done[0].reps} × ${done.length}`;
+    return `${w}${done[0].reps} × ${done.length}${suffix}`;
   }
   const top = Math.max(...done.map((s) => s.weightKg));
-  return top > 0 ? `${done.length} sets · top ${fmtWeight(top, unit)}` : `${done.length} sets`;
+  return (top > 0 ? `${done.length} sets · top ${fmtWeight(top, unit)}` : `${done.length} sets`) + suffix;
 }
 
 // ── G5 forge hero stats ──────────────────────────────────────────────
@@ -288,7 +288,7 @@ export function setsLeftToday(
     planned += ex.sets;
     const logged = todaysEntries
       .filter((e) => e.exercise.toLowerCase() === ex.name.toLowerCase())
-      .reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
+      .reduce((n, e) => n + workingSets(e.sets).length, 0);
     done += Math.min(logged, ex.sets);
   }
   return { planned, done, left: Math.max(0, planned - done) };
@@ -313,6 +313,7 @@ export function validateEditedSets(
       reps: Math.round(s.reps),
       weightKg: Math.round(s.weightKg * 100) / 100,
       done: s.done !== false,
+      ...(s.warmup ? { warmup: true } : {}),
     });
   }
   return { ok: true, sets: clean };

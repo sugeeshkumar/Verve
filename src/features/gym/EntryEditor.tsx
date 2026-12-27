@@ -18,7 +18,7 @@ export default function EntryEditor({
   const [rows, setRows] = useState(() =>
     entry.sets.map((s) => ({
       weight: s.weightKg > 0 ? String(kgToDisplay(s.weightKg, unit)) : "",
-      reps: String(s.reps),
+      reps: String(s.reps), warmup: Boolean(s.warmup),
     })));
   const [error, setError] = useState<string | null>(null);
 
@@ -27,6 +27,7 @@ export default function EntryEditor({
       weightKg: r.weight.trim() === "" ? 0 : displayToKg(parseFloat(r.weight), unit),
       reps: parseInt(r.reps, 10),
       done: true,
+      ...(r.warmup ? { warmup: true } : {}),
     }));
     const v = validateEditedSets(sets);
     if (!v.ok) { setError(v.error); return; }
@@ -40,7 +41,7 @@ export default function EntryEditor({
       </div>
       {rows.map((r, i) => (
         <div key={i} className="gym-set-row">
-          <span className="gym-set-num">{i + 1}</span>
+          <span className="gym-set-num">{r.warmup ? "W" : i + 1}</span>
           <input
             inputMode="decimal" value={r.weight} placeholder="0"
             aria-label={`${entry.exercise} set ${i + 1} weight in ${unit}`}
@@ -61,7 +62,7 @@ export default function EntryEditor({
       {error && <p className="gym-note" role="alert">{error}</p>}
       <div className="gym-set-tools">
         <button type="button" onClick={() =>
-          setRows([...rows, rows.at(-1) ?? { weight: "", reps: "" }])}>
+          setRows([...rows, rows.at(-1) ?? { weight: "", reps: "", warmup: false }])}>
           + Add set
         </button>
         <button type="button" className="gym-undo" onClick={save}>Save sets</button>

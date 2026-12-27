@@ -33,7 +33,7 @@ export function lastPerformance(
         ? e.exerciseId === exerciseId
         : norm(e.exercise) === norm(exercise);
       if (!match) continue;
-      const sets = e.sets.filter((x) => x.done);
+      const sets = e.sets.filter((x) => x.done && !x.warmup);
       if (!sets.length) continue;
       const top = Math.max(...sets.map((x) => x.weightKg));
       return {
@@ -146,8 +146,8 @@ export function activeCounts(active: GymActiveSession) {
   let done = 0, total = 0;
   for (const e of active.entries) {
     if (e.skipped) continue;
-    total += e.sets.length;
-    done += e.sets.filter((s) => s.done).length;
+    total += e.sets.filter((s) => !s.warmup).length;
+    done += e.sets.filter((s) => s.done && !s.warmup).length;
   }
   return { done, total };
 }
@@ -158,7 +158,7 @@ function topWeights(entries: GymSessionEntry[]): Map<string, { name: string; kg:
   for (const e of entries) {
     const key = e.exerciseId ?? norm(e.exercise);
     for (const s of e.sets)
-      if (s.done && s.weightKg > (out.get(key)?.kg ?? 0))
+      if (s.done && !s.warmup && s.weightKg > (out.get(key)?.kg ?? 0))
         out.set(key, { name: e.exercise, kg: s.weightKg });
   }
   return out;
@@ -189,13 +189,14 @@ export function summarizeActive(
   const { done, total } = activeCounts(active);
   const lit = new Set<MuscleGroup>();
   for (const e of entries) {
+    if (!e.sets.some((s) => s.done && !s.warmup)) continue;
     const [primary] = groupsForExercise(e.exercise, gym.customExercises);
     if (primary) lit.add(primary);
   }
   return {
     doneSets: done, totalSets: total,
     volumeKg: Math.round(entries.reduce(
-      (n, e) => n + e.sets.reduce((m, s) => m + s.weightKg * s.reps, 0), 0)),
+      (n, e) => n + e.sets.filter((s) => !s.warmup).reduce((m, s) => m + s.weightKg * s.reps, 0), 0)),
     durationMin: Math.max(1, Math.round((nowMs - active.startedAt) / 60000)),
     musclesLit: [...lit],
     prs: detectPRs(gym.sessions, entries),
@@ -210,7 +211,7 @@ export function finishedEntries(active: GymActiveSession): GymSessionEntry[] {
     .map((e) => ({
       exercise: e.exercise,
       ...(e.exerciseId ? { exerciseId: e.exerciseId } : {}),
-      sets: e.sets.filter((s) => s.done).map((s) => ({ ...s })),
+      sets: e.sets.filter((s) => s.done).map((s) => ({ ...s })), // warm-ups kept in history, excluded from stats
     }))
     .filter((e) => e.sets.length > 0);
 }
@@ -224,7 +225,7 @@ export function finishActiveSession(
   const active = gym.activeSession;
   if (!active) return null;
   const entries = finishedEntries(active);
-  if (!entries.length) return null;
+  if (!entries.some((e) => e.sets.some((s) => !s.warmup))) return null;
   const summary = summarizeActive(gym, active, nowMs);
   const session: GymSession = {
     id: makeId(), date: active.date, title: active.title,
