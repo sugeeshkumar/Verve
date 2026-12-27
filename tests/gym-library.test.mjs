@@ -51,15 +51,51 @@ test("seeding does not clobber an existing week plan", () => {
   assert.equal(gym.routines.length, 7);
 });
 
-test("rotation advances after a completed routine session", () => {
+test("rotation: no pointer derives from last completed session", () => {
   const gym = emptyGym();
   seedSugeeshPlan(gym, makeId);
-  assert.equal(nextInRotation(gym).name, "Day 1 · Push 1");
+  assert.equal(nextInRotation(gym).name, "Day 1 · Push 1"); // seed pointer
+  delete gym.rotationNextId;
+  assert.equal(nextInRotation(gym).name, "Day 1 · Push 1"); // first routine
   gym.sessions.push({
     id: "s1", date: "2026-12-28", title: "Day 1 · Push 1",
     routineId: gym.routines[0].id, entries: [],
   });
   assert.equal(nextInRotation(gym).name, "Day 2 · Pull 1");
+});
+
+test("rotation: manual pointer beats last-session derivation", () => {
+  // Sugeesh's case: Circuit done Sunday, starter Push sits after it,
+  // but he tapped "Set as next" on Pull — Pull must win.
+  const gym = emptyGym();
+  gym.routines.push(
+    { id: "circuit", name: "Circuit", exercises: [] },
+    { id: "push", name: "Push", exercises: [] },
+    { id: "pull", name: "Pull", exercises: [] },
+  );
+  gym.sessions.push({
+    id: "s1", date: "2026-12-27", title: "Circuit",
+    routineId: "circuit", entries: [],
+  });
+  assert.equal(nextInRotation(gym).name, "Push"); // derived, no pointer
+  gym.rotationNextId = "pull";
+  assert.equal(nextInRotation(gym).name, "Pull"); // manual choice wins
+});
+
+test("rotation: invalid pointer falls back to derivation", () => {
+  const gym = emptyGym();
+  gym.routines.push(
+    { id: "circuit", name: "Circuit", exercises: [] },
+    { id: "push", name: "Push", exercises: [] },
+  );
+  gym.sessions.push({
+    id: "s1", date: "2026-12-27", title: "Circuit",
+    routineId: "circuit", entries: [],
+  });
+  gym.rotationNextId = "ghost";
+  assert.equal(nextInRotation(gym).name, "Push");
+  gym.sessions = [];
+  assert.equal(nextInRotation(gym).name, "Circuit"); // first routine
 });
 
 test("library search and muscle filter", () => {

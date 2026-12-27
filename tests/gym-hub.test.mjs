@@ -59,6 +59,7 @@ test("hub summary: assigned today, sets left, body-lit, last workout", () => {
 
 test("hub summary: rest day falls back to next in rotation", () => {
   const gym = gymWithPlan();
+  gym.rotationNextId = "r2"; // finishing Day 1 advances the pointer
   gym.sessions = [
     { id: "s1", date: "2026-12-28", title: "Day 1 · Push 1", routineId: "r1",
       entries: [{ exercise: "BB Bench Press", sets: [set()] }] },

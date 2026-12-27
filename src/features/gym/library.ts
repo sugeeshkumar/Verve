@@ -231,10 +231,16 @@ export function routineForWeekday(gym: GymState, weekday: number): GymRoutine | 
   return gym.routines.find((r) => r.id === id) ?? null;
 }
 
-/** Next routine in rotation after the last completed routine session,
- *  falling back to the stored pointer, then the first routine. */
+/** Next routine in rotation. The stored pointer wins when set and
+ *  valid — "Set as next in rotation" is an explicit choice, and
+ *  finishing a session advances the pointer past the routine trained
+ *  (session.ts), so rotation still moves on its own. Only with no
+ *  valid pointer do we derive from the last completed routine
+ *  session, then fall back to the first routine. */
 export function nextInRotation(gym: GymState): GymRoutine | null {
   if (!gym.routines.length) return null;
+  const pointed = gym.routines.find((r) => r.id === gym.rotationNextId);
+  if (pointed) return pointed;
   const last = [...gym.sessions]
     .filter((s) => s.routineId)
     .sort((a, b) => b.date.localeCompare(a.date))[0];
@@ -242,5 +248,5 @@ export function nextInRotation(gym: GymState): GymRoutine | null {
     const i = gym.routines.findIndex((r) => r.id === last.routineId);
     if (i >= 0) return gym.routines[(i + 1) % gym.routines.length];
   }
-  return gym.routines.find((r) => r.id === gym.rotationNextId) ?? gym.routines[0];
+  return gym.routines[0];
 }

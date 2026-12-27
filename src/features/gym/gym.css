@@ -1053,3 +1053,26 @@ a.gym-undo { border-radius: 14px; text-decoration: none; }
 .gym-page { animation: gym-page-in .3s ease both; }
 @keyframes gym-page-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .gym-page { animation: none; } }
+
+/* Plan tap safety (2026-12-27 phone bug): the routine action row sits at
+   the end of a long expanded detail, where the fixed bottom nav can cover
+   it and swallow the tap. Keep actions clear of the nav, big, and give
+   the rotation button a visible done state at the tap spot. */
+[data-app="gym"] button, [data-app="gym"] select {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.gym-routine-card, .gym-routine-actions-row { scroll-margin-bottom: 132px; }
+.gym-routine-actions-row .gym-btn {
+  flex: 1 1 160px; min-height: 52px;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.gym-btn.ghost.is-next {
+  border-color: var(--gym-mint); color: var(--gym-mint-text);
+  background: rgba(52,211,153,.12); opacity: 1; cursor: default;
+}
+.gym-rotation-confirm { color: var(--gym-mint-text); margin: 10px 0 0; font-size: 13px; }
+@media (max-width: 719px) {
+  /* extra clearance so the last routine's actions scroll fully above nav */
+  .gym-wrap { padding-bottom: calc(132px + env(safe-area-inset-bottom)); }
+}

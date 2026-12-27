@@ -271,20 +271,28 @@ export default function GymPlan() {
                     )}
                   </div>
 
-                  <div className="gym-field-row" style={{ marginTop: 14 }}>
+                  <div className="gym-field-row gym-routine-actions-row" style={{ marginTop: 14 }}>
                     <button className="gym-btn" onClick={() => startRoutine(r)}>
                       {gym.activeSession ? "Resume workout" : "▶ Start this routine"}
                     </button>
                     <button
-                      className="gym-btn ghost"
+                      className={next?.id === r.id ? "gym-btn ghost is-next" : "gym-btn ghost"}
+                      disabled={next?.id === r.id}
+                      aria-pressed={next?.id === r.id}
                       onClick={() => patch((s) => { s.gym.rotationNextId = r.id; return s; })}
                     >
-                      Set as next in rotation
+                      {next?.id === r.id ? "✓ Next in rotation" : "Set as next in rotation"}
                     </button>
                     <button className="gym-btn danger" onClick={() => deleteRoutine(r)}>
                       Delete routine
                     </button>
                   </div>
+                  {next?.id === r.id && (
+                    <p className="gym-note gym-rotation-confirm" role="status">
+                      ✓ {r.name} is next in rotation — Today suggests it on
+                      rest days and after you finish a workout.
+                    </p>
+                  )}
                 </div>
               )}
             </div>
