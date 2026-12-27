@@ -713,7 +713,6 @@ a.gym-undo { border-radius: 14px; text-decoration: none; }
   display: inline-flex; align-items: center; justify-content: center;
   padding: 0 16px; line-height: 1; white-space: nowrap;
 }
-.gym-today-routine li .gym-undo { border-radius: 14px; height: 44px; }
 .gym-tabs { align-items: center; }
 .gym-tabs a { padding: 7px 4px 6px; border-radius: 14px; line-height: 1.15; }
 .gym-tabs .gym-tab-icon { font-size: 17px; line-height: 1; }

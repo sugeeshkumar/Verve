@@ -370,17 +370,6 @@ export default function GymDashboard() {
                     {e.note && <span className="gym-note gym-block">{e.note}</span>}
                   </span>
                   <span className="gym-note">{e.sets} sets{e.reps ? ` × ${e.reps}` : ""}</span>
-                  <button
-                    type="button"
-                    className="gym-undo"
-                    aria-label={`Quick-log ${e.name}`}
-                    onClick={() => {
-                      setQuick(`${e.name} `);
-                      document.getElementById("gym-quick-input")?.focus();
-                    }}
-                  >
-                    Log
-                  </button>
                 </li>
               );
             })}
@@ -394,8 +383,8 @@ export default function GymDashboard() {
               : `▶ Start ${todaysRoutine.name}`}
           </button>
           <p className="gym-note">
-            Guided sets with last-time weights and a rest timer — or tap Log
-            on an exercise to quick-type it instead.
+            Guided sets with last-time weights and a rest timer. One-off
+            exercise? Quick-type it below instead.
           </p>
         </section>
       )}
