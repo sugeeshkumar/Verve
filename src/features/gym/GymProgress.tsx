@@ -460,9 +460,9 @@ export default function GymProgress() {
             {series.length ? (
               <>
                 <LineChart unit={unit} series={[
-                  { label: "Top set", color: "#e8a04c",
+                  { label: "Top set", color: "#34d399",
                     points: series.map((p) => ({ date: p.date, value: kgToDisplay(p.topWeightKg, unit) })) },
-                  { label: "Est. 1RM", color: "#a6b596",
+                  { label: "Est. 1RM", color: "#7ee2a8",
                     points: series.map((p) => ({ date: p.date, value: kgToDisplay(p.best1RMKg, unit) })) },
                 ]} />
                 {(() => {
@@ -575,7 +575,7 @@ export default function GymProgress() {
         )}
         {gym.bodyWeight.length > 0 && (
           <LineChart unit={unit} series={[{
-            label: "Body weight", color: "#d6b26a",
+            label: "Body weight", color: "#34d399",
             points: sortedBodyWeight(gym.bodyWeight)
               .map((e) => ({ date: e.date, value: kgToDisplay(e.kg, unit) })),
           }]} />
@@ -864,7 +864,7 @@ export default function GymProgress() {
         )}
       </section>
 
-      {/* Forge settings (G5) */}
+      {/* Gym settings */}
       <section className="gym-section" id="gym-settings" aria-label="Settings">
         <h2>Settings</h2>
 
