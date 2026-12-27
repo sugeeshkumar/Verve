@@ -14,7 +14,7 @@ import { uid, type GymSessionEntry } from "@/lib/store";
 import {
   GROUP_LABEL, MUSCLE_GROUPS, dayScore, entrySummary, groupsForExercise,
   nextMuscle, parseQuickLog, removeEntryAt, removeMatchingEntry,
-  restoreEntry, setsLeftToday, setsOnDay, weekDayLabels, weeklySets,
+  restoreEntry, setsLeftCopy, setsLeftToday, setsOnDay, weekDayLabels, weeklySets,
   type MuscleGroup, type RemovedEntry,
 } from "./muscles";
 import { muscleRecovery, unassignedExercises } from "./body";
@@ -291,13 +291,17 @@ export default function GymDashboard() {
           return (
             <span key={d}
               className={`${week[i] ? "done" : planned ? "planned" : ""}${i === weekday ? " today" : ""}`}
-              aria-current={i === weekday ? "date" : undefined}>
+              aria-current={i === weekday ? "date" : undefined}
+              title={`${d}${i === weekday ? " (today)" : ""} — ${label}${week[i] ? " · trained" : planned ? " · planned" : " · rest"}`}>
               {d}
               <span className="gym-week-label" title={label}>{label}</span>
             </span>
           );
         })}
       </div>
+      <p className="gym-note gym-week-legend">
+        Solid = trained · dashed = planned · bright ring = today
+      </p>
 
       {todaysRoutine && (
         <section className="gym-today-routine" data-gym-reveal aria-label="Today's routine">
@@ -309,9 +313,7 @@ export default function GymDashboard() {
                 const sl = setsLeftToday(todaysRoutine.exercises, todaysEntries.map((t) => t.entry));
                 return (
                   <p className="gym-sets-left" role="status">
-                    {sl.left === 0
-                      ? `All ${sl.planned} sets done — ${todaysRoutine.name} complete 🔥`
-                      : `${sl.left} set${sl.left === 1 ? "" : "s"} left · ${sl.done}/${sl.planned} done`}
+                    {setsLeftCopy(sl, todaysRoutine.name)}
                   </p>
                 );
               })()}

@@ -335,6 +335,16 @@ export function setsLeftToday(
   return { planned, done, left: Math.max(0, planned - done) };
 }
 
+/** Plain copy for sets-left status. A routine with no exercises/target
+ *  sets is never "complete" — it needs exercises added in Plan. */
+export function setsLeftCopy(
+  sl: { planned: number; done: number; left: number }, routineName: string
+): string {
+  if (sl.planned === 0) return "No exercises yet — add some in Plan";
+  if (sl.left === 0) return `All ${sl.planned} sets done — ${routineName} complete 🔥`;
+  return `${sl.left} set${sl.left === 1 ? "" : "s"} left · ${sl.done}/${sl.planned} done`;
+}
+
 // ── editing past set numbers ─────────────────────────────────────────
 /** Validate edited sets: ≥1 set, reps 1..1000, weight 0..1000 kg
  *  (0 = bodyweight). Returns cleaned sets or an error message. */

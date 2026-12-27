@@ -135,3 +135,12 @@ test("2D body map replaces 3D: no three/model in Gym Today, both figures", () =>
   assert.match(map, /Just trained/);
   assert.match(dash, /gym-quicklog/);
 });
+
+test("setsLeftCopy: zero-exercise routine is never 'complete'", async () => {
+  const { setsLeftCopy } = await import("../src/features/gym/muscles.ts");
+  assert.equal(setsLeftCopy({ planned: 0, done: 0, left: 0 }, "Circuit"),
+    "No exercises yet — add some in Plan");
+  assert.match(setsLeftCopy({ planned: 12, done: 12, left: 0 }, "Push"), /All 12 sets done/);
+  assert.equal(setsLeftCopy({ planned: 12, done: 5, left: 7 }, "Push"), "7 sets left · 5/12 done");
+  assert.equal(setsLeftCopy({ planned: 3, done: 2, left: 1 }, "Push"), "1 set left · 2/3 done");
+});
