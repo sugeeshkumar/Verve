@@ -1076,3 +1076,11 @@ a.gym-undo { border-radius: 14px; text-decoration: none; }
   /* extra clearance so the last routine's actions scroll fully above nav */
   .gym-wrap { padding-bottom: calc(132px + env(safe-area-inset-bottom)); }
 }
+
+/* Progress stat grid after removing Total weight moved (2026-12-27):
+   3 cards — desktop one row, phone 2 + full-width third. */
+.gym-grid-3 { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 719px) {
+  .gym-grid-3 { grid-template-columns: 1fr 1fr; }
+  .gym-grid-3 > :nth-child(3) { grid-column: 1 / -1; }
+}
