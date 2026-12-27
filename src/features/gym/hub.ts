@@ -62,7 +62,7 @@ export function gymHubSummary(gym: GymState, todayKey: string): GymHubSummary {
     const entries = gym.activeSession.entries.filter((e) => !e.skipped);
     const planned = entries.reduce((n, e) => n + e.sets.length, 0);
     const done = entries.reduce(
-      (n, e) => n + e.sets.filter((s) => s.done).length, 0);
+      (n, e) => n + e.sets.filter((s) => s.done && !s.warmup).length, 0);
     return {
       ...base, state: "active",
       sets: { planned, done, left: Math.max(0, planned - done) },
@@ -106,7 +106,7 @@ export function workoutsOnDay(
     .map((s) => ({
       title: s.title,
       sets: s.entries.reduce(
-        (n, e) => n + e.sets.filter((x) => x.done).length, 0),
+        (n, e) => n + e.sets.filter((x) => x.done && !x.warmup).length, 0),
     }))
     .filter((w) => w.sets > 0);
 }

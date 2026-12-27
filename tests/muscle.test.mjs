@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  CELL_CODES, dayScore, entrySummary, glowFor, groupsForExercise, nextMuscle,
+  dayScore, entrySummary, glowFor, groupsForExercise, nextMuscle,
   parseQuickLog, removeEntryAt, removeMatchingEntry, restoreEntry,
   weekByBody, weeklySets,
 } from "../src/features/gym/muscles.ts";
@@ -87,11 +87,6 @@ test("day score blends training, water, sleep, habits", () => {
   assert.equal(dayScore({ setsToday: 6, water: 4, waterGoal: 8, sleepMinutes: 240, habitsDone: 3, habitsTotal: 6 }), 50);
 });
 
-test("cell map covers all 512 palette cells with every group present", () => {
-  assert.equal(CELL_CODES.length, 512);
-  for (let code = 1; code <= 10; code++)
-    assert.ok(CELL_CODES.includes(code), `code ${code} present`);
-});
 
 const entry = (exercise, weightKg, reps, n) => ({
   exercise,

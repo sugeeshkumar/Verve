@@ -41,7 +41,7 @@ export function sessionStats(
   let doneSets = 0, volumeKg = 0;
   const muscles = new Set<MuscleGroup>();
   for (const e of session.entries) {
-    const done = e.sets.filter((s) => s.done);
+    const done = e.sets.filter((s) => s.done && !s.warmup);
     if (!done.length) continue;
     doneSets += done.length;
     volumeKg += done.reduce((n, s) => n + s.weightKg * s.reps, 0);
@@ -112,7 +112,7 @@ export function prBoard(sessions: GymSession[]): ExercisePR[] {
   for (const s of chronological(sessions)) {
     const seenThisSession = new Set<string>();
     for (const e of s.entries) {
-      const done = e.sets.filter((x) => x.done);
+      const done = e.sets.filter((x) => x.done && !x.warmup);
       if (!done.length) continue;
       const key = exerciseKey(e);
       let pr = byKey.get(key);
@@ -165,7 +165,7 @@ export function prEvents(sessions: GymSession[], limit = 20): PREvent[] {
     const sessionBest = new Map<string, { name: string; kg: number; one: number }>();
     for (const e of s.entries)
       for (const set of e.sets) {
-        if (!set.done || set.weightKg <= 0) continue;
+        if (!set.done || set.warmup || set.weightKg <= 0) continue;
         const key = exerciseKey(e);
         const cur = sessionBest.get(key) ?? { name: e.exercise, kg: 0, one: 0 };
         cur.name = e.exercise;
@@ -202,7 +202,7 @@ export function exerciseSeries(sessions: GymSession[], key: string): ExercisePoi
   for (const s of chronological(sessions))
     for (const e of s.entries) {
       if (exerciseKey(e) !== key) continue;
-      const done = e.sets.filter((x) => x.done);
+      const done = e.sets.filter((x) => x.done && !x.warmup);
       if (!done.length) continue;
       const p = byDate.get(s.date) ?? {
         date: s.date, topWeightKg: 0, best1RMKg: 0, volumeKg: 0, sets: 0,
@@ -277,7 +277,7 @@ export function heatmap(
     const cur = byDate.get(s.date) ?? { sets: 0, sessions: 0 };
     cur.sessions++;
     cur.sets += s.entries.reduce(
-      (n, e) => n + e.sets.filter((x) => x.done).length, 0);
+      (n, e) => n + e.sets.filter((x) => x.done && !x.warmup).length, 0);
     byDate.set(s.date, cur);
   }
   for (const c of cardio) {

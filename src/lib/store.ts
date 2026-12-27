@@ -91,7 +91,7 @@ export interface GymCustomExercise {
   id: string; name: string;
   primary: string; secondary: string[]; equipment: string; note?: string;
 }
-export interface GymSetLog { reps: number; weightKg: number; done: boolean; }
+export interface GymSetLog { reps: number; weightKg: number; done: boolean; warmup?: boolean; }
 export interface GymSessionEntry {
   exercise: string; sets: GymSetLog[];
   exerciseId?: string; // G3: library catalogue id, when linked
@@ -143,7 +143,7 @@ export interface GymGoal {
 export interface GymSettings {
   units: "kg" | "lb"; // display/input only — storage stays kg
   restSeconds: number;
-  modelView?: "front" | "back"; // G5: muscle model default view
+  modelView?: "front" | "back"; // legacy 3D view setting, kept for old backups
 }
 export interface GymState {
   routines: GymRoutine[];
@@ -422,6 +422,7 @@ export function validateAndMigrate(input: unknown): ValidationResult {
                   reps: isNum(x.reps) ? Math.min(1000, Math.max(0, Math.round(x.reps))) : 0,
                   weightKg: isNum(x.weightKg) ? Math.min(1000, Math.max(0, x.weightKg)) : 0,
                   done: x.done === true,
+                  ...(x.warmup === true ? { warmup: true } : {}),
                 })),
             })),
         });
@@ -477,6 +478,7 @@ export function validateAndMigrate(input: unknown): ValidationResult {
         reps: isNum(x.reps) ? Math.min(1000, Math.max(0, Math.round(x.reps))) : 0,
         weightKg: isNum(x.weightKg) ? Math.min(1000, Math.max(0, x.weightKg)) : 0,
         done: x.done === true,
+        ...(x.warmup === true ? { warmup: true } : {}),
       });
       if (isStr(a.id) && isStr(a.date) && /^\d{4}-\d{2}-\d{2}$/.test(a.date)
           && isNum(a.startedAt) && a.startedAt > 0) {

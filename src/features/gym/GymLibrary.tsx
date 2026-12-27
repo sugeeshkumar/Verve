@@ -50,8 +50,7 @@ export default function GymLibrary() {
       <div className="gym-hero">
         <h1>Library</h1>
         <p className="gym-sub">
-          {planCount} exercises from your plan, plus common extras and your own.
-          Every one knows which muscle it lights.
+          {planCount} exercises from your plan. Search, or tap a muscle to filter.
         </p>
       </div>
 
@@ -115,7 +114,7 @@ export default function GymLibrary() {
       )}
 
       <section className="gym-section" aria-label="Add custom exercise">
-        <h2>Add your own</h2>
+        <h2>Add an exercise</h2>
         <form className="gym-custom-form" onSubmit={addCustom}>
           <label>
             Name

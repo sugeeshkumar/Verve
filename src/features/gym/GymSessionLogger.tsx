@@ -15,6 +15,8 @@ import gsap from "gsap";
 import { usePlanner } from "@/components/planner/PlannerProvider";
 import { uid, type GymActiveSession } from "@/lib/store";
 import { GROUP_LABEL } from "./muscles";
+import { isBarbellExercise, platePlan } from "./body";
+import { libraryById } from "./library";
 import { displayToKg, fmtVolume, fmtWeight, kgToDisplay } from "./units";
 import { searchLibrary } from "./library";
 import {
@@ -176,7 +178,7 @@ export default function GymSessionLogger() {
           </p>
         ))}
         <Link className="gym-btn gym-start-btn" href="/gym">
-          See the muscle map
+          See your body map
         </Link>
       </div>
     );
@@ -224,7 +226,8 @@ export default function GymSessionLogger() {
       const e = a.entries.find((x) => x.id === entryId);
       if (!e) return;
       e.sets[setIndex].done = willBeDone;
-      if (willBeDone) startRest(a, gym.settings.restSeconds, Date.now());
+      if (willBeDone && !e.sets[setIndex].warmup)
+        startRest(a, gym.settings.restSeconds, Date.now());
     }, true);
     if (willBeDone) {
       setBurnKey(`${entryId}-${setIndex}-${Date.now()}`);
@@ -273,11 +276,11 @@ export default function GymSessionLogger() {
     <div className="gym-logger">
       <div className="gym-logger-head">
         <div>
-          <small>Now training · {fmtClock(elapsed)}</small>
+          <small>Workout in progress · {fmtClock(elapsed)}</small>
           <h1>{draft.title}</h1>
           <p className="gym-sub">
-            {counts.done}/{counts.total} sets done · progress saves as you go,
-            safe to leave and come back.
+            {counts.done} of {counts.total} sets done. Lift, tick ✓, rest.
+            Progress saves automatically.
           </p>
         </div>
         <Link className="gym-btn ghost" href="/gym">← Today</Link>
@@ -386,33 +389,60 @@ export default function GymSessionLogger() {
             {!entry.skipped && (
               <>
                 <div className="gym-set-head" aria-hidden="true">
-                  <span>Set</span><span>{unit}</span><span>reps</span><span>done</span>
+                  <span>Set</span><span>weight ({unit})</span><span>reps</span><span>done</span>
                 </div>
-                {entry.sets.map((set, setIndex) => (
-                  <div key={setIndex} className={`gym-set-row${set.done ? " done" : ""}${burnKey?.startsWith(`${entry.id}-${setIndex}-`) ? " burn" : ""}`}>
-                    <span className="gym-set-num">{setIndex + 1}</span>
-                    <input
-                      type="number" inputMode="decimal" min={0} step={unit === "lb" ? "1" : "0.5"}
-                      value={set.weightKg ? kgToDisplay(set.weightKg, unit) : ""}
-                      placeholder="0"
-                      aria-label={`${entry.exercise} set ${setIndex + 1} weight in ${unit}`}
-                      onChange={(e) => update((a) => {
-                        const s = a.entries.find((x) => x.id === entry.id)?.sets[setIndex];
-                        if (s) s.weightKg = Math.min(1000, displayToKg(Number(e.target.value) || 0, unit));
-                      })}
-                      onBlur={() => draftRef.current && flush(draftRef.current)}
-                    />
-                    <input
-                      type="number" inputMode="numeric" min={0}
-                      value={set.reps || ""}
-                      placeholder="0"
-                      aria-label={`${entry.exercise} set ${setIndex + 1} reps`}
-                      onChange={(e) => update((a) => {
-                        const s = a.entries.find((x) => x.id === entry.id)?.sets[setIndex];
-                        if (s) s.reps = Math.min(1000, Math.max(0, Math.round(Number(e.target.value) || 0)));
-                      })}
-                      onBlur={() => draftRef.current && flush(draftRef.current)}
-                    />
+                {entry.sets.map((set, setIndex) => {
+                  const stepW = unit === "lb" ? 5 : 2.5;
+                  const bumpWeight = (dir: number) => update((a) => {
+                    const st = a.entries.find((x) => x.id === entry.id)?.sets[setIndex];
+                    if (!st) return;
+                    const cur = kgToDisplay(st.weightKg, unit);
+                    st.weightKg = Math.min(1000,
+                      displayToKg(Math.max(0, Math.round((cur + dir * stepW) * 100) / 100), unit));
+                  }, true);
+                  const bumpReps = (dir: number) => update((a) => {
+                    const st = a.entries.find((x) => x.id === entry.id)?.sets[setIndex];
+                    if (st) st.reps = Math.min(1000, Math.max(0, st.reps + dir));
+                  }, true);
+                  return (
+                  <div key={setIndex} className={`gym-set-row${set.done ? " done" : ""}${set.warmup ? " warmup" : ""}${burnKey?.startsWith(`${entry.id}-${setIndex}-`) ? " burn" : ""}`}>
+                    <span className="gym-set-num">
+                      {set.warmup ? "W" : setIndex + 1 - entry.sets.slice(0, setIndex).filter((x) => x.warmup).length}
+                    </span>
+                    <span className="gym-stepper">
+                      <button type="button" aria-label={`Less weight, ${entry.exercise} set ${setIndex + 1}`}
+                        onClick={() => bumpWeight(-1)}>−</button>
+                      <input
+                        type="number" inputMode="decimal" min={0} step={unit === "lb" ? "1" : "0.5"}
+                        value={set.weightKg ? kgToDisplay(set.weightKg, unit) : ""}
+                        placeholder="0"
+                        aria-label={`${entry.exercise} set ${setIndex + 1} weight in ${unit}`}
+                        onChange={(e) => update((a) => {
+                          const st = a.entries.find((x) => x.id === entry.id)?.sets[setIndex];
+                          if (st) st.weightKg = Math.min(1000, displayToKg(Number(e.target.value) || 0, unit));
+                        })}
+                        onBlur={() => draftRef.current && flush(draftRef.current)}
+                      />
+                      <button type="button" aria-label={`More weight, ${entry.exercise} set ${setIndex + 1}`}
+                        onClick={() => bumpWeight(1)}>+</button>
+                    </span>
+                    <span className="gym-stepper">
+                      <button type="button" aria-label={`Fewer reps, ${entry.exercise} set ${setIndex + 1}`}
+                        onClick={() => bumpReps(-1)}>−</button>
+                      <input
+                        type="number" inputMode="numeric" min={0}
+                        value={set.reps || ""}
+                        placeholder="0"
+                        aria-label={`${entry.exercise} set ${setIndex + 1} reps`}
+                        onChange={(e) => update((a) => {
+                          const st = a.entries.find((x) => x.id === entry.id)?.sets[setIndex];
+                          if (st) st.reps = Math.min(1000, Math.max(0, Math.round(Number(e.target.value) || 0)));
+                        })}
+                        onBlur={() => draftRef.current && flush(draftRef.current)}
+                      />
+                      <button type="button" aria-label={`More reps, ${entry.exercise} set ${setIndex + 1}`}
+                        onClick={() => bumpReps(1)}>+</button>
+                    </span>
                     <button
                       type="button"
                       className={`gym-set-done${set.done ? " on" : ""}`}
@@ -422,8 +452,34 @@ export default function GymSessionLogger() {
                     >
                       {set.done ? "✓" : "○"}
                     </button>
+                    <button
+                      type="button"
+                      className={`gym-warmup-toggle${set.warmup ? " on" : ""}`}
+                      aria-pressed={Boolean(set.warmup)}
+                      aria-label={`${set.warmup ? "Make working set" : "Make warm-up set"}, ${entry.exercise} set ${setIndex + 1}`}
+                      title="Warm-up set — doesn't count toward records"
+                      onClick={() => update((a) => {
+                        const st = a.entries.find((x) => x.id === entry.id)?.sets[setIndex];
+                        if (st) st.warmup = !st.warmup;
+                      }, true)}
+                    >W</button>
                   </div>
-                ))}
+                  );
+                })}
+                {(() => {
+                  const equip = entry.exerciseId ? libraryById(entry.exerciseId)?.equipment ?? "" : "";
+                  if (!isBarbellExercise(entry.exercise, equip)) return null;
+                  const top = Math.max(0, ...entry.sets.filter((x) => !x.warmup).map((x) => x.weightKg));
+                  const plan = top > 0 ? platePlan(kgToDisplay(top, unit), unit) : null;
+                  if (!plan) return null;
+                  return (
+                    <p className="gym-plates" role="status">
+                      🏋️ Plates for {plan.achievedDisplay} {unit}: bar {plan.barDisplay} +{" "}
+                      {plan.perSide.map((pl) => `${pl.count}×${pl.plate}`).join(" + ")} per side
+                      {!plan.exact ? ` (closest to ${plan.totalDisplay})` : ""}
+                    </p>
+                  );
+                })()}
                 <div className="gym-set-tools">
                   <button
                     onClick={() => update((a) => {
@@ -435,6 +491,17 @@ export default function GymSessionLogger() {
                         : { weightKg: 0, reps: 0, done: false });
                     }, true)}
                   >+ Add set</button>
+                  <button
+                    onClick={() => update((a) => {
+                      const e = a.entries.find((x) => x.id === entry.id);
+                      if (!e) return;
+                      const first = e.sets.find((x) => !x.warmup) ?? e.sets[0];
+                      e.sets.unshift({
+                        weightKg: first ? Math.round(first.weightKg * 0.5 * 2) / 2 : 0,
+                        reps: first?.reps ?? 8, done: false, warmup: true,
+                      });
+                    }, true)}
+                  >+ Warm-up set (W)</button>
                   {entry.sets.length > 1 && (
                     <button
                       onClick={() => update((a) => {
@@ -455,7 +522,7 @@ export default function GymSessionLogger() {
         <input
           value={addQuery}
           onChange={(e) => setAddQuery(e.target.value)}
-          placeholder="Add exercise mid-session — search library…"
+          placeholder="Add another exercise…"
           aria-label="Search library to add an exercise"
         />
         {addQuery && (
