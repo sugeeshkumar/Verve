@@ -49,14 +49,14 @@ test("habit streak/consistency/XP maths", () => {
   assert.equal(streakFor(state, "2026-12-27"), 3);
 });
 
-// Gym wave backdrop: user-provided image, optimised, reduced-motion safe.
-test("gym wave backdrop asset + CSS guards", () => {
-  assert.ok(existsSync("public/gym-forge-wave.jpg"));
-  assert.ok(statSync("public/gym-forge-wave.jpg").size < 80_000, "wave image stays light");
+// Matte Mint (2026-12-27): flat black + mint, no moving wallpaper.
+test("gym matte mint identity, no forge backdrop", () => {
   const css = readFileSync("src/features/gym/gym.css", "utf8");
-  assert.match(css, /\.gym-wave/);
-  assert.match(css, /gym-forge-wave\.jpg/);
-  assert.match(css, /prefers-reduced-motion: reduce\) \{ \.gym-wave \{ animation: none/);
+  assert.match(css, /MATTE MINT/);
+  assert.match(css, /--gym-bg: #0a0f0d/);
+  assert.match(css, /--gym-mint: #34d399/);
   const shell = readFileSync("src/features/gym/GymShell.tsx", "utf8");
-  assert.match(shell, /gym-wave/);
+  assert.doesNotMatch(shell, /gym-wave|EmberField|THE FORGE/);
+  const layout = readFileSync("src/app/gym/layout.tsx", "utf8");
+  assert.doesNotMatch(layout, /Oswald/);
 });

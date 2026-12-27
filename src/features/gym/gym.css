@@ -889,3 +889,167 @@ a.gym-undo { border-radius: 14px; text-decoration: none; }
   .gym-set-row input { font-size: 16px; padding: 10px 2px; }
   .gym-warmup-toggle { width: 34px; height: 48px; }
 }
+
+/* ══ MATTE MINT (2026-12-27, Sugeesh-approved preview) ═════════════
+   SetGraph-like premium quiet UI: flat matte black, mint-green single
+   accent, thin borders, clean sans. Replaces THE FORGE entirely —
+   no moving wallpaper, ember particles, wave image, spotlight or
+   orange anywhere. Red lives ONLY on the 2D body map's trained
+   muscles and destructive actions. Scoped [data-app="gym"]; hub
+   botanical identity untouched. This block intentionally overrides
+   the historical forge rules above. */
+
+[data-app="gym"] {
+  --gym-bg: #0a0f0d;
+  --gym-bg-2: #0a0f0d;
+  --gym-surface: #121a16;
+  --gym-surface-2: #101713;
+  --gym-line: #1e2a24;
+  --gym-ink: #e8f5ee;
+  --gym-muted: #9fb8aa;
+  --gym-mint: #34d399;
+  --gym-mint-text: #7ee2a8;
+  --gym-mint-deep: #06281a;
+  --gym-brass: #34d399;   /* legacy token name -> mint */
+  --gym-sage: #7ee2a8;
+  --gym-ember: #34d399;   /* legacy token name -> mint */
+  --gym-ember-hot: #7ee2a8;
+  --gym-display: var(--sans);
+  background: #0a0f0d;
+  color: var(--gym-ink);
+  font-family: var(--sans);
+}
+/* Backdrop layers are gone from the shell; belt-and-braces hide any. */
+.gym-backdrop, .gym-embers, .gym-brick, .gym-wave, .gym-spotlight,
+.gym-floor-glow, .gym-vignette { display: none !important; }
+
+/* Type: clean sans, sentence case, no condensed uppercase shouting */
+[data-app="gym"] h1, [data-app="gym"] h2, .gym-subhead,
+.gym-today-routine h2, .gym-logger-head h1, .gym-summary h1,
+.gym-card .gym-big, .gym-exercise-name, .gym-score b,
+.gym-bodylit-head b, .gym-stats-row b, .gym-sets-left {
+  font-family: var(--sans); text-transform: none; letter-spacing: normal;
+  font-weight: 700; text-shadow: none;
+}
+.gym-hero h1 { font-size: clamp(30px, 7vw, 40px); line-height: 1.08; }
+.gym-kicker { color: var(--gym-mint-text); letter-spacing: .18em; }
+.gym-brand { font-family: var(--sans); color: var(--gym-mint-text);
+  letter-spacing: .24em; font-size: 12px; font-weight: 800; text-shadow: none; }
+.gym-score b { color: var(--gym-mint-text); font-size: 44px; }
+.gym-sets-left { color: var(--gym-mint-text); font-size: 15px; }
+.gym-today-routine small, .gym-logger-head small { color: var(--gym-mint-text); }
+
+/* Chrome + nav */
+.gym-exit { background: var(--gym-surface); border-color: var(--gym-line);
+  backdrop-filter: none; text-transform: none; letter-spacing: normal; }
+.gym-exit:hover { border-color: var(--gym-mint); }
+.gym-topnav a, .gym-tabs a { text-transform: none; letter-spacing: normal;
+  font-size: 13px; color: var(--gym-muted); }
+.gym-topnav a.sel, .gym-tabs a.sel {
+  color: var(--gym-mint-deep); background: var(--gym-mint); box-shadow: none; font-weight: 700;
+}
+.gym-tabs { background: #0e1511; border-color: var(--gym-line);
+  box-shadow: 0 10px 30px rgba(0,0,0,.5); backdrop-filter: none; }
+
+/* Flat cards, thin borders, no glass/glow */
+.gym-card, .gym-today-routine, .gym-routine, .gym-routine-card,
+.gym-logger-exercise, .gym-chart, .gym-bars, .gym-goal, .gym-empty,
+.gym-bodylit, .gym-stats-row > div, .gym-quicklog, .gym-bodymap,
+.gym-weight-row, .gym-today-log li, .gym-cardio-today li {
+  background: var(--gym-surface); border: 1px solid var(--gym-line);
+  backdrop-filter: none; box-shadow: none;
+}
+.gym-bodymap { background: var(--gym-surface-2); border-radius: 20px; }
+.gym-weight-row { border-radius: 16px; }
+.gym-card:hover { transform: none; border-color: #2b3d33; }
+.gym-today-routine li, .gym-plan-list li, .gym-add-exercise li {
+  background: #0e1511;
+}
+.gym-today-routine li.done { color: var(--gym-mint-text); }
+
+/* Primary = mint, ghost = flat, danger = red (only destructive) */
+.gym-btn { background: var(--gym-mint); color: var(--gym-mint-deep);
+  text-transform: none; letter-spacing: normal; box-shadow: none; border-radius: 14px; }
+.gym-btn:hover { filter: brightness(1.06); box-shadow: none; }
+.gym-btn.ghost { background: var(--gym-surface); color: var(--gym-ink);
+  border: 1px solid var(--gym-line); }
+.gym-btn.danger { background: rgba(232,50,30,.14); color: #ff9d8f;
+  border: 1px solid rgba(232,50,30,.5); }
+.gym-chips button.sel, .gym-view-toggle button.sel {
+  background: var(--gym-mint); color: var(--gym-mint-deep); box-shadow: none; }
+.gym-undo { border-color: var(--gym-line); background: var(--gym-surface); color: var(--gym-ink); }
+.gym-delete:hover, .gym-delete:focus-visible { color: #ff9d8f; border-color: rgba(232,50,30,.6); }
+.gym-alert { background: rgba(52,211,153,.1); border-color: rgba(52,211,153,.4); backdrop-filter: none; }
+.gym-unassigned { border-color: rgba(52,211,153,.45); background: rgba(52,211,153,.08); }
+
+/* Week strip: done = mint tint + check feel, today = bright mint ring */
+.gym-week > span { background: var(--gym-surface); border-color: var(--gym-line);
+  backdrop-filter: none; text-transform: none; letter-spacing: normal; }
+.gym-week > span.done { background: #173327; color: var(--gym-mint-text);
+  border-color: #24503c; box-shadow: none; font-weight: 650; }
+.gym-week > span.planned { border-style: dashed; color: var(--gym-ink); }
+.gym-week > span.today { border: 2px solid var(--gym-mint); color: var(--gym-ink);
+  font-weight: 700; box-shadow: none; }
+
+/* Inputs */
+.gym-quick-row input, .gym-search, .gym-set-row input,
+.gym-weekplan-day select, .gym-custom-form select, .gym-custom-form input,
+.gym-field-row input, .gym-add-exercise input, .gym-num input,
+.gym-cardio-row select, .gym-cardio-row input, .gym-unassigned-row select {
+  background: #0e1511; border-color: var(--gym-line); color: var(--gym-ink);
+}
+.gym-quick-row input::placeholder { color: #6d8577; }
+.gym-quick-row input:focus, .gym-search:focus, .gym-set-row input:focus {
+  outline: 2px solid var(--gym-mint); outline-offset: 1px; }
+[data-app="gym"] :focus-visible { outline: 2px solid var(--gym-mint); outline-offset: 2px; }
+.gym-section a, .gym-add-exercise a { color: var(--gym-mint-text); }
+.gym-credit { color: #6d8577; }
+
+/* Progress visuals in mint */
+.gym-progress { background: #0e1511; }
+.gym-progress span { background: var(--gym-mint); box-shadow: none; }
+.gym-bodylit-track { background: #0e1511; }
+.gym-bodylit-track span { background: var(--gym-mint); box-shadow: none; }
+.gym-bodylit-head b { color: var(--gym-mint-text); font-size: 28px; }
+.gym-heat-cell { background: rgba(232,245,238,.07); border-color: rgba(232,245,238,.05); }
+.gym-heat-cell[data-level="1"] { background: rgba(52,211,153,.3); }
+.gym-heat-cell[data-level="2"] { background: rgba(52,211,153,.62); }
+.gym-heat-cell[data-level="3"] { background: var(--gym-mint); box-shadow: none; }
+.gym-bar-track { background: #0e1511; }
+.gym-bar-fill { background: var(--gym-mint); }
+.gym-bar-value { color: var(--gym-mint-text); }
+.gym-chart-grid { stroke: rgba(232,245,238,.1); }
+.gym-lit-chip { background: rgba(52,211,153,.14); border-color: rgba(52,211,153,.5); color: var(--gym-mint-text); }
+.gym-pr { color: var(--gym-mint-text); }
+
+/* Logger: calm mint, tick = mint, no burn/burst theatrics */
+.gym-rest { background: #0e1511; border-color: var(--gym-line); backdrop-filter: none; }
+.gym-ring-bg { stroke: rgba(232,245,238,.14); }
+.gym-ring-fg { stroke: var(--gym-mint); filter: none; }
+.gym-rest.hot { border-color: var(--gym-mint); animation: none; box-shadow: none; }
+.gym-rest.hot .gym-ring-fg { stroke: var(--gym-mint); }
+.gym-rest.hot .gym-rest-ring b { color: var(--gym-mint-text); }
+.gym-set-row.done { background: rgba(52,211,153,.07); }
+.gym-set-row.done input { border-color: rgba(52,211,153,.55); color: var(--gym-mint-text); }
+.gym-set-done.on { background: var(--gym-mint); color: var(--gym-mint-deep); box-shadow: none; }
+.gym-set-row.burn { animation: none; }
+.gym-set-row.burn::after { display: none; }
+.gym-logger-exercise.done { border-color: rgba(52,211,153,.55); }
+.gym-logger-exercise.superset { border-left: 4px solid var(--gym-mint); }
+.gym-superset-badge { background: var(--gym-mint); color: var(--gym-mint-deep); }
+.gym-stepper button { background: #0e1511; border-color: var(--gym-line); }
+.gym-stepper button:active { background: rgba(52,211,153,.3); }
+.gym-plates { color: var(--gym-mint-text); background: rgba(52,211,153,.09);
+  border-color: rgba(52,211,153,.35); }
+.gym-summary-flame { filter: none; animation: none; }
+.gym-burst { display: none; }
+
+/* Body map: artwork + recovery reds retained exactly; selection mint */
+.gym-body-muscle.sel { stroke: var(--gym-mint); }
+.gym-body-decor { fill: #1c2620; }
+.gym-body-legend .dot.red { box-shadow: none; }
+
+/* Page transition: gentle fade only */
+.gym-page { animation: gym-page-in .3s ease both; }
+@keyframes gym-page-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .gym-page { animation: none; } }
