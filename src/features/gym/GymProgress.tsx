@@ -349,9 +349,12 @@ export default function GymProgress() {
           </div>
         </div>
         <div className="gym-card">
-          <small>Lifted this week</small>
+          <small>Total weight moved this week</small>
           <div className="gym-big">{fmtVolume(thisWeek?.volumeKg ?? 0, unit)}</div>
-          <div className="gym-note">{thisWeek?.sets ?? 0} sets lifted</div>
+          <div className="gym-note">
+            {thisWeek?.sets ?? 0} sets · every set's weight × reps, added up
+            (60 {unit} × 8 reps = 480)
+          </div>
         </div>
         <div className="gym-card">
           <small>Body weight</small>
@@ -398,14 +401,14 @@ export default function GymProgress() {
 
       {/* Weekly volume + muscle trend */}
       <section className="gym-section" aria-label="Weekly volume">
-        <h2>How much you lift each week</h2>
+        <h2>Total weight moved each week</h2>
         {hasSessions ? (
           <>
             <BarChart unit={unit} data={trend.map((w) => ({
               label: fmtDate(w.weekStart),
               value: Math.round(kgToDisplay(w.volumeKg, unit)),
             }))} />
-            <p className="gym-note">Total {unit} lifted per week (weight × reps, done sets).</p>
+            <p className="gym-note">Total weight moved per week — weight × reps for every done set, added up.</p>
             <h3 className="gym-subhead">Sets per week — {GROUP_LABEL[trendGroup]}</h3>
             <div className="gym-chips" role="group" aria-label="Muscle group">
               {MUSCLE_GROUPS.map((g) => (

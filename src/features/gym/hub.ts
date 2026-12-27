@@ -69,7 +69,9 @@ export function gymHubSummary(gym: GymState, todayKey: string): GymHubSummary {
       resumeTitle: gym.activeSession.title,
       ctaHref: "/gym/session",
       ctaLabel: `Resume ${gym.activeSession.title}`,
-      line: `Workout in progress · ${gym.activeSession.title} · ${done}/${planned} sets done`,
+      line: planned === 0
+        ? `Workout in progress · ${gym.activeSession.title} · no exercises yet`
+        : `Workout in progress · ${gym.activeSession.title} · ${done}/${planned} sets done`,
     };
   }
 
@@ -90,9 +92,11 @@ export function gymHubSummary(gym: GymState, todayKey: string): GymHubSummary {
   return {
     ...base, state: "ready", sets: setsToday, resumeTitle: null,
     ctaHref: "/gym", ctaLabel: `Start ${next.name}`,
-    line: setsToday.left === 0 && setsToday.planned > 0
-      ? `${next.name} complete 🔥 · body ${bodyLit}% lit this week`
-      : `${when}: ${next.name}${next.focus ? ` (${next.focus})` : ""} · ${setsToday.left} sets left · body ${bodyLit}% lit`,
+    line: setsToday.planned === 0
+      ? `${when}: ${next.name} · no exercises yet — add some in Plan`
+      : setsToday.left === 0
+        ? `${next.name} complete 🔥 · body ${bodyLit}% lit this week`
+        : `${when}: ${next.name}${next.focus ? ` (${next.focus})` : ""} · ${setsToday.left} sets left · body ${bodyLit}% lit`,
   };
 }
 
