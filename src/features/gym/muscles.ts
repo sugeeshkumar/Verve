@@ -3,7 +3,7 @@
 // recovery body map and day-score. No React imports so node tests can
 // exercise it. The 2D body map (BodyMap.tsx) is original artwork.
 
-import type { GymCustomExercise, GymSession, GymSessionEntry, GymSetLog } from "@/lib/store";
+import type { GymCustomExercise, GymRoutine, GymSession, GymSessionEntry, GymSetLog } from "@/lib/store";
 import { matchLibraryExercise } from "./library.ts";
 import { displayToKg, fmtWeight, type WeightUnit } from "./units.ts";
 
@@ -149,6 +149,47 @@ export function weekByBody(
     let best: MuscleGroup | null = null;
     for (const [g, n] of counts) if (!best || n > (counts.get(best) ?? 0)) best = g;
     return best;
+  });
+}
+
+/** Week-strip label for each trained day Mon..Sun (null = not trained,
+ *  so the caller can show the planned routine or Rest instead).
+ *  A day done from one routine is labelled with that routine's name —
+ *  "Circuit", not whichever muscle happened to dominate. Days with
+ *  several routines or no routine fall back to "Full body" when 4+
+ *  primary groups were trained, else the dominant group. */
+export function weekDayLabels(
+  sessions: GymSession[], routines: GymRoutine[], todayKey: string,
+  customs: GymCustomExercise[] = []
+): (string | null)[] {
+  const start = weekStartKey(todayKey);
+  const routineName = new Map(routines.map((r) => [r.id, r.name]));
+  return Array.from({ length: 7 }, (_, i) => {
+    const day = addDaysKey(start, i);
+    const counts = new Map<MuscleGroup, number>();
+    const names = new Set<string>();
+    let trained = false;
+    for (const s of sessions.filter((x) => x.date === day)) {
+      let sessionSets = 0;
+      for (const e of s.entries) {
+        const done = workingSets(e.sets).length;
+        sessionSets += done;
+        const [primary] = groupsForExercise(e.exercise, customs);
+        if (primary && done > 0)
+          counts.set(primary, (counts.get(primary) ?? 0) + done);
+      }
+      if (sessionSets > 0) {
+        trained = true;
+        const name = s.routineId ? routineName.get(s.routineId) : undefined;
+        if (name) names.add(name.replace(/^Day \d+ · /, ""));
+      }
+    }
+    if (!trained) return null;
+    if (names.size === 1) return [...names][0];
+    if (counts.size >= 4) return "Full body";
+    let best: MuscleGroup | null = null;
+    for (const [g, n] of counts) if (!best || n > (counts.get(best) ?? 0)) best = g;
+    return best ? GROUP_LABEL[best] : "Workout";
   });
 }
 

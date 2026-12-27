@@ -14,7 +14,7 @@ import { uid, type GymSessionEntry } from "@/lib/store";
 import {
   GROUP_LABEL, MUSCLE_GROUPS, dayScore, entrySummary, groupsForExercise,
   nextMuscle, parseQuickLog, removeEntryAt, removeMatchingEntry,
-  restoreEntry, setsLeftToday, setsOnDay, weekByBody, weeklySets,
+  restoreEntry, setsLeftToday, setsOnDay, weekDayLabels, weeklySets,
   type MuscleGroup, type RemovedEntry,
 } from "./muscles";
 import { muscleRecovery, unassignedExercises } from "./body";
@@ -69,7 +69,9 @@ export default function GymDashboard() {
     [gym.sessions, gym.customExercises]);
   const [selectedMuscle, setSelectedMuscle] = useState<MuscleGroup | null>(null);
   const next = nextMuscle(sets);
-  const week = useMemo(() => weekByBody(gym.sessions, todayKey, gym.customExercises), [gym.sessions, todayKey]);
+  const week = useMemo(
+    () => weekDayLabels(gym.sessions, gym.routines, todayKey, gym.customExercises),
+    [gym.sessions, gym.routines, gym.customExercises, todayKey]);
   const today = state.days[todayKey];
   const score = dayScore({
     setsToday: setsOnDay(gym.sessions, todayKey),
@@ -281,17 +283,17 @@ export default function GymDashboard() {
       <BodyMap recovery={recovery} selected={selectedMuscle} pulse={pulse}
         onSelect={setSelectedMuscle} unit={unit} />
 
-      <div className="gym-week" data-gym-reveal aria-label="This week, body by body">
+      <div className="gym-week" data-gym-reveal aria-label="This week">
         {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d, i) => {
           const planned = routineForWeekday(gym, i);
+          const label = week[i]
+            ?? (planned ? planned.name.replace(/^Day \d+ · /, "") : "Rest");
           return (
-            <span key={d} className={week[i] ? "done" : planned ? "planned" : ""}>
-              {d}<br />
-              {week[i]
-                ? GROUP_LABEL[week[i] as MuscleGroup]
-                : planned
-                  ? planned.name.replace(/^Day \d+ · /, "")
-                  : "Rest"}
+            <span key={d}
+              className={`${week[i] ? "done" : planned ? "planned" : ""}${i === weekday ? " today" : ""}`}
+              aria-current={i === weekday ? "date" : undefined}>
+              {d}
+              <span className="gym-week-label" title={label}>{label}</span>
             </span>
           );
         })}

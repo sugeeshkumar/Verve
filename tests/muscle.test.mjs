@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import {
   dayScore, entrySummary, glowFor, groupsForExercise, nextMuscle,
   parseQuickLog, removeEntryAt, removeMatchingEntry, restoreEntry,
-  weekByBody, weeklySets,
+  weekByBody, weekDayLabels, weeklySets,
 } from "../src/features/gym/muscles.ts";
 
 test("parseQuickLog parses reel-style entries", () => {
@@ -79,6 +79,60 @@ test("week body-by-body labels trained days", () => {
     session("2026-12-24", "Leg press", 3),
   ], "2026-12-26");
   assert.deepEqual(week, ["chest", null, null, "legs", null, null, null]);
+});
+
+test("week strip labels a trained day with its routine name, not dominant muscle", () => {
+  // Sugeesh 2026-12-27 (Sun): "Circuit" full-body session read SHOULDERS.
+  const routines = [
+    { id: "circuit", name: "Circuit", exercises: [] },
+    { id: "push1", name: "Day 1 · Push 1", exercises: [] },
+  ];
+  const done = (exercise, n) => ({
+    exercise,
+    sets: Array.from({ length: n }, () => ({ reps: 10, weightKg: 20, done: true })),
+  });
+  const labels = weekDayLabels([
+    { id: "a", date: "2026-12-21", title: "Day 1 · Push 1", routineId: "push1",
+      entries: [done("Bench press", 3)] },
+    { id: "b", date: "2026-12-27", title: "Circuit", routineId: "circuit",
+      entries: [done("Shoulder press", 4), done("Bench press", 2),
+        done("Lat pulldown", 2), done("Squat", 2), done("Biceps curl", 2)] },
+  ], routines, "2026-12-27");
+  assert.deepEqual(labels, ["Push 1", null, null, null, null, null, "Circuit"]);
+});
+
+test("week strip falls back to Full body / dominant group without one routine", () => {
+  const done = (exercise, n) => ({
+    exercise,
+    sets: Array.from({ length: n }, () => ({ reps: 10, weightKg: 20, done: true })),
+  });
+  const routines = [
+    { id: "r1", name: "Alpha", exercises: [] },
+    { id: "r2", name: "Beta", exercises: [] },
+  ];
+  const labels = weekDayLabels([
+    // No routine, 4 primary groups -> Full body (Mon)
+    { id: "a", date: "2026-12-21", title: "Freestyle",
+      entries: [done("Bench press", 2), done("Lat pulldown", 2),
+        done("Squat", 2), done("Shoulder press", 2)] },
+    // No routine, one group -> dominant label (Tue)
+    { id: "b", date: "2026-12-22", title: "Quick log",
+      entries: [done("Shoulder press", 3), done("Bench press", 1)] },
+    // Two routines same day, <4 groups -> dominant, not a routine name (Wed)
+    { id: "c", date: "2026-12-23", title: "Alpha", routineId: "r1",
+      entries: [done("Bench press", 3)] },
+    { id: "d", date: "2026-12-23", title: "Beta", routineId: "r2",
+      entries: [done("Bench press", 1), done("Squat", 1)] },
+    // Deleted routine id -> treated as no routine (Thu)
+    { id: "e", date: "2026-12-24", title: "Gone", routineId: "missing",
+      entries: [done("Leg press", 3)] },
+    // Warm-up sets only -> not trained (Fri)
+    { id: "f", date: "2026-12-25", title: "Alpha", routineId: "r1",
+      entries: [{ exercise: "Bench press",
+        sets: [{ reps: 10, weightKg: 20, done: true, warmup: true }] }] },
+  ], routines, "2026-12-27");
+  assert.deepEqual(labels,
+    ["Full body", "Shoulders", "Chest", "Legs", null, null, null]);
 });
 
 test("day score blends training, water, sleep, habits", () => {
