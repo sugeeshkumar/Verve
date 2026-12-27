@@ -50,11 +50,12 @@ test("hub summary: assigned today, sets left, body-lit, last workout", () => {
   assert.equal(g.state, "ready");
   assert.equal(g.nextRoutine.name, "Day 1 · Push 1");
   assert.equal(g.nextRoutine.assignedToday, true);
-  assert.deepEqual(g.sets, { planned: 5, done: 2, left: 3 });
+  // Quick log never eats the routine's sets, even assigned today.
+  assert.deepEqual(g.sets, { planned: 5, done: 0, left: 5 });
   assert.ok(g.bodyLit > 0 && g.litGroups >= 1);
   assert.deepEqual(g.lastWorkout, { title: "Quick log", date: TODAY });
   assert.equal(g.ctaHref, "/gym");
-  assert.match(g.line, /3 sets left/);
+  assert.match(g.line, /5 sets left/);
 });
 
 test("hub summary: rest day falls back to next in rotation", () => {
