@@ -21,8 +21,8 @@ import {
 import { muscleRecovery, unassignedExercises } from "./body";
 import BodyMap from "./BodyMap";
 import { streaks } from "./progress";
-import { nextInRotation, routineForWeekday, seedSugeeshPlan } from "./library";
-import { startFreestyleSession, startSessionFromRoutine } from "./session";
+import { nextInRotation, routineForWeekday, seedStarterPlan, seedSugeeshPlan } from "./library";
+import { lastCompletedSession, startFreestyleSession, startRepeatLastSession, startSessionFromRoutine } from "./session";
 import { fmtWeight } from "./units";
 import {
   CARDIO_KINDS, cardioMinutesOnDay, cardioSummary,
@@ -82,7 +82,7 @@ export default function GymDashboard() {
     cardioMinutes: cardioMinutesOnDay(gym.cardio, todayKey),
   });
   const weekTotal = Math.round(Object.values(sets).reduce((a, b) => a + b, 0));
-  const gymStreaks = streaks(gym.sessions, todayKey, gym.cardio);
+  const gymStreaks = streaks(gym.sessions, todayKey, gym.cardio, gym.weekPlan);
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -253,6 +253,23 @@ export default function GymDashboard() {
 
   const addMyPlan = () =>
     patch((s) => { seedSugeeshPlan(s.gym, uid); return s; });
+  const addStarters = () =>
+    patch((s) => { seedStarterPlan(s.gym, uid); return s; });
+  const startBlankRoutine = () => {
+    const id = uid();
+    patch((s) => {
+      s.gym.routines.push({ id, name: "My workout", exercises: [] });
+      if (!s.gym.rotationNextId) s.gym.rotationNextId = id;
+      return s;
+    });
+    router.push("/gym/plan");
+  };
+  const lastWorkout = lastCompletedSession(gym.sessions);
+  const repeatLast = () => {
+    if (gym.activeSession) { router.push("/gym/session"); return; }
+    patch((s) => { startRepeatLastSession(s.gym, todayKey, Date.now(), uid); return s; });
+    router.push("/gym/session");
+  };
 
   const weekday = (new Date(todayKey + "T12:00:00").getDay() + 6) % 7;
   const todaysRoutine = routineForWeekday(gym, weekday) ?? nextInRotation(gym);
@@ -358,20 +375,36 @@ export default function GymDashboard() {
       )}
 
       {gym.routines.length === 0 && !gym.activeSession && (
-        <section className="gym-today-routine" data-gym-reveal aria-label="Get started">
-          <h2>Your workout plan</h2>
+        <section className="gym-today-routine gym-setup" data-gym-reveal aria-label="Get started">
+          <h2>Pick your split</h2>
           <p className="gym-note">
-            One tap loads your 6-day plan (Push · Pull · Legs). Then each
-            day just tap Start.
+            Choose once — you can change days and exercises any time in Plan.
+            Nothing is added until you tap.
           </p>
-          <button className="gym-btn gym-start-btn" onClick={addMyPlan}>
-            Add my 6-day plan
-          </button>
+          <div className="gym-setup-options">
+            <button className="gym-btn gym-start-btn" onClick={addMyPlan}>
+              My 6-day plan
+              <span>Push 1 · Pull 1 · Leg · Push 2 · Pull 2 · Push 3, Mon–Sat</span>
+            </button>
+            <button className="gym-btn ghost gym-start-btn" onClick={addStarters}>
+              Push · Pull · Legs
+              <span>Three simple starter workouts, Mon · Wed · Fri</span>
+            </button>
+            <button className="gym-btn ghost gym-start-btn" onClick={startBlankRoutine}>
+              Start blank
+              <span>Build your own workout from scratch in Plan</span>
+            </button>
+          </div>
         </section>
       )}
       {gym.activeSession && !todaysRoutine && (
         <button className="gym-btn gym-start-btn" data-gym-reveal onClick={() => router.push("/gym/session")}>
           Resume workout · {gym.activeSession.title}
+        </button>
+      )}
+      {!gym.activeSession && lastWorkout && gym.routines.length > 0 && (
+        <button className="gym-btn ghost gym-start-btn" data-gym-reveal onClick={repeatLast}>
+          ↻ Repeat last workout · {lastWorkout.title} ({lastWorkout.date})
         </button>
       )}
       {!gym.activeSession && (

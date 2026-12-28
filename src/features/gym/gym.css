@@ -1084,3 +1084,35 @@ a.gym-undo { border-radius: 14px; text-decoration: none; }
   .gym-grid-3 { grid-template-columns: 1fr 1fr; }
   .gym-grid-3 > :nth-child(3) { grid-column: 1 / -1; }
 }
+
+/* Phase 1 easy/premium: setup choices, cleanup, notes, progression */
+.gym-setup-options { display: grid; gap: 10px; margin-top: 14px; }
+.gym-setup-options .gym-btn {
+  min-height: 56px; display: flex; flex-direction: column;
+  align-items: flex-start; justify-content: center; gap: 2px;
+  text-align: left; padding: 12px 16px; font-size: 16px;
+}
+.gym-setup-options .gym-btn span {
+  font-size: 13px; font-weight: 500; opacity: .78;
+}
+.gym-cleanup { border-color: rgba(52,211,153,.5); }
+.gym-exercise-note { margin-top: 10px; }
+.gym-exercise-note p { margin: 0 0 6px; color: var(--gym-ink); }
+.gym-exercise-note form {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+}
+.gym-exercise-note input {
+  flex: 1 1 180px; min-height: 44px; padding: 10px 12px;
+  background: #0e1511; border: 1px solid var(--gym-line);
+  border-radius: 12px; color: var(--gym-ink); font: inherit;
+}
+.gym-note-actions { display: inline-flex; gap: 8px; }
+.gym-progression {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  justify-content: space-between; margin: 12px 0 0; padding: 10px 12px;
+  border-radius: 12px; font-size: 14px; color: var(--gym-ink);
+  background: rgba(232,245,238,.05); border: 1px solid var(--gym-line);
+}
+.gym-progression.up {
+  background: rgba(52,211,153,.1); border-color: rgba(52,211,153,.45);
+}

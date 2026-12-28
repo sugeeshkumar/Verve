@@ -10,9 +10,10 @@ import { usePlanner } from "@/components/planner/PlannerProvider";
 import { uid, type GymRoutine } from "@/lib/store";
 import { GROUP_LABEL, groupsForExercise } from "./muscles";
 import {
-  nextInRotation, searchLibrary, seedSugeeshPlan,
+  copyRoutine, duplicateStarters, getExerciseNote, nextInRotation,
+  removeStarterRoutines, searchLibrary, seedStarterPlan, seedSugeeshPlan,
 } from "./library";
-import { startSessionFromRoutine } from "./session";
+import { lastCompletedSession, startRepeatLastSession, startSessionFromRoutine } from "./session";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -25,6 +26,8 @@ export default function GymPlan() {
   const [addQuery, setAddQuery] = useState("");
   const next = nextInRotation(gym);
   const hasSeeded = gym.routines.some((r) => r.seedKey?.startsWith("sugeesh-"));
+  const dupStarters = duplicateStarters(gym);
+  const lastWorkout = lastCompletedSession(gym.sessions);
 
   const addMyPlan = () => {
     let added = 0;
@@ -32,6 +35,35 @@ export default function GymPlan() {
     setMsg(added
       ? `Added your 6-day plan (${added} routines), Mon–Sat assigned, Sun rest.`
       : "Your plan is already here — nothing duplicated.");
+  };
+
+  const addStarters = () => {
+    let added = 0;
+    patch((s) => { added = seedStarterPlan(s.gym, uid); return s; });
+    setMsg(added
+      ? "Added Push · Pull · Legs, assigned Mon · Wed · Fri."
+      : "Push · Pull · Legs are already here — nothing duplicated.");
+  };
+
+  const cleanupStarters = () => {
+    const names = dupStarters.map((r) => r.name).join(", ");
+    if (!confirm(`Remove the starter workouts (${names})? Your Day 1–6 plan and all logged history stay.`)) return;
+    let removed = 0;
+    patch((s) => { removed = removeStarterRoutines(s.gym); return s; });
+    setOpenId(null);
+    setMsg(`Removed ${removed} starter workout${removed === 1 ? "" : "s"} — only your Day 1–6 plan remains. Logged history untouched.`);
+  };
+
+  const duplicateRoutine = (r: GymRoutine) => {
+    let copyId: string | null = null;
+    patch((s) => { copyId = copyRoutine(s.gym, r.id, uid)?.id ?? null; return s; });
+    if (copyId) { setOpenId(copyId); setMsg(`Copied “${r.name}” — rename or tweak the copy below.`); }
+  };
+
+  const repeatLast = () => {
+    if (!gym.activeSession)
+      patch((s) => { startRepeatLastSession(s.gym, todayKey, Date.now(), uid); return s; });
+    router.push("/gym/session");
   };
 
   const startRoutine = (r: GymRoutine) => {
@@ -90,7 +122,29 @@ export default function GymPlan() {
         <p className="gym-sub">Your workouts for the week. Tap a workout to change its exercises — or just press Start on Today.</p>
       </div>
 
-      {!hasSeeded && (
+      {gym.routines.length === 0 && (
+        <div className="gym-empty gym-setup" style={{ marginBottom: 16 }}>
+          <p style={{ marginTop: 0 }}>
+            <strong>Pick your split.</strong> Choose once — days and exercises
+            stay editable. Nothing is added until you tap.
+          </p>
+          <div className="gym-setup-options">
+            <button className="gym-btn gym-start-btn" onClick={addMyPlan}>
+              My 6-day plan
+              <span>Push 1 · Pull 1 · Leg · Push 2 · Pull 2 · Push 3, Mon–Sat</span>
+            </button>
+            <button className="gym-btn ghost gym-start-btn" onClick={addStarters}>
+              Push · Pull · Legs
+              <span>Three simple starter workouts, Mon · Wed · Fri</span>
+            </button>
+            <button className="gym-btn ghost gym-start-btn" onClick={createRoutine}>
+              Start blank
+              <span>Build your own workout from scratch</span>
+            </button>
+          </div>
+        </div>
+      )}
+      {gym.routines.length > 0 && !hasSeeded && dupStarters.length === 0 && (
         <div className="gym-empty" style={{ marginBottom: 16 }}>
           <p style={{ marginTop: 0 }}>
             Your 6-day plan is ready to load: Push 1 · Pull 1 · Leg · Push 2 ·
@@ -99,6 +153,24 @@ export default function GymPlan() {
           </p>
           <button className="gym-btn" onClick={addMyPlan}>Add my 6-day plan</button>
         </div>
+      )}
+      {dupStarters.length > 0 && (
+        <div className="gym-empty gym-cleanup" role="status" style={{ marginBottom: 16 }}>
+          <p style={{ marginTop: 0 }}>
+            You have both your <strong>Day 1–6 plan</strong> and the generic
+            starter workouts ({dupStarters.map((r) => r.name).join(", ")}).
+            That duplication is what made “next in rotation” confusing.
+            Remove the starters? Logged history stays either way.
+          </p>
+          <button className="gym-btn" onClick={cleanupStarters}>
+            Remove starter workouts
+          </button>
+        </div>
+      )}
+      {!gym.activeSession && lastWorkout && (
+        <button className="gym-btn ghost gym-start-btn" onClick={repeatLast} style={{ marginBottom: 16 }}>
+          ↻ Repeat last workout · {lastWorkout.title} ({lastWorkout.date})
+        </button>
       )}
       {msg && <p className="gym-note" role="status" style={{ color: "var(--gym-sage)" }}>{msg}</p>}
 
@@ -139,7 +211,7 @@ export default function GymPlan() {
           <button className="gym-btn ghost" onClick={createRoutine}>+ New workout</button>
         </div>
         {gym.routines.length === 0 && (
-          <div className="gym-empty">No routines yet. Add your plan above, or create one from scratch.</div>
+          <div className="gym-empty">No routines yet — pick a split above.</div>
         )}
         {gym.routines.map((r) => {
           const open = openId === r.id;
@@ -192,8 +264,10 @@ export default function GymPlan() {
                           <div className="gym-plan-main">
                             <strong>{e.name}</strong>
                             <span className="gym-note gym-block">
-                              {primary ? GROUP_LABEL[primary] : "—"}
+{primary ? GROUP_LABEL[primary] : "—"}
                               {e.note ? ` · ${e.note}` : ""}
+                              {getExerciseNote(gym, e.name, e.exerciseId)
+                                ? ` · 📝 ${getExerciseNote(gym, e.name, e.exerciseId)}` : ""}
                             </span>
                           </div>
                           <label className="gym-num">
@@ -282,6 +356,9 @@ export default function GymPlan() {
                       onClick={() => patch((s) => { s.gym.rotationNextId = r.id; return s; })}
                     >
                       {next?.id === r.id ? "✓ Next in rotation" : "Set as next in rotation"}
+                    </button>
+<button className="gym-btn ghost" onClick={() => duplicateRoutine(r)}>
+                      Copy workout
                     </button>
                     <button className="gym-btn danger" onClick={() => deleteRoutine(r)}>
                       Delete routine

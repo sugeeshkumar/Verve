@@ -156,11 +156,13 @@ export interface GymState {
   rotationNextId?: string; // G2: next routine in rotation pointer
   activeSession?: GymActiveSession; // G3: in-progress logger session
   cardio: GymCardio[]; // additive, older data loads []
+  exerciseNotes: Record<string, string>; // additive: user note per exercise id / normalised name
 }
 export const emptyGym = (): GymState => ({
   routines: [], sessions: [], bodyWeight: [], goals: [],
   settings: { units: "kg", restSeconds: 90 },
   customExercises: [], weekPlan: [null, null, null, null, null, null, null], cardio: [],
+  exerciseNotes: {},
 });
 
 export interface Settings {
@@ -525,6 +527,12 @@ export function validateAndMigrate(input: unknown): ValidationResult {
         });
     }
     gym.cardio.sort((a, b) => a.date.localeCompare(b.date));
+    if (isObj(g.exerciseNotes)) {
+      for (const [key, value] of Object.entries(g.exerciseNotes).slice(0, 500)) {
+        if (key.trim() && isStr(value) && value.trim())
+          gym.exerciseNotes[key.slice(0, 120)] = value.trim().slice(0, 240);
+      }
+    }
     if (isObj(g.settings)) {
       gym.settings = {
         units: g.settings.units === "lb" ? "lb" : "kg",

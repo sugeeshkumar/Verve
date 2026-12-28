@@ -40,7 +40,7 @@ export function gymHubSummary(gym: GymState, todayKey: string): GymHubSummary {
   const sets = weeklySets(gym.sessions, todayKey, gym.customExercises);
   const bodyLit = bodyLitPercent(sets);
   const litGroups = litGroupCount(sets);
-  const streak = streaks(gym.sessions, todayKey);
+  const streak = streaks(gym.sessions, todayKey, gym.cardio, gym.weekPlan);
   const last = [...gym.sessions]
     .sort((a, b) => b.date.localeCompare(a.date))[0] ?? null;
   const lastWorkout = last ? { title: last.title, date: last.date } : null;
