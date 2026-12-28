@@ -7,7 +7,16 @@ export const metadata: Metadata = {
   description:
     "A peaceful botanical life planner that changes with your day. Habits, water, sleep, mood, books, goals, money and your journal in one cozy place.",
   manifest: "/manifest.webmanifest",
-  icons: { icon: "/icon.svg", apple: "/icon.svg" },
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    // iOS Safari needs a PNG apple-touch-icon for Add to Home Screen;
+    // an SVG there falls back to a page screenshot / blank tile.
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
   appleWebApp: { capable: true, statusBarStyle: "default", title: "Verve" },
 };
 
