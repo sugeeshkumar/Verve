@@ -301,25 +301,64 @@ export interface Streaks {
   trainingDays: number;
   totalSessions: number;
   /** Consecutive training days ending today (or yesterday, so the
-   *  streak doesn't read 0 before today's workout). */
+   *  streak doesn't read 0 before today's workout). Planned rest
+   *  days don't break it; a missed scheduled day can be absorbed
+   *  by a banked earned rest day (see below). */
   currentDayStreak: number;
   longestDayStreak: number;
   /** Consecutive weeks with ≥1 session, ending this or last week. */
   currentWeekStreak: number;
   sessionsThisWeek: number;
+  /** Earned rest days banked (max 2): +1 every 7 training days in a
+   *  run. A banked day automatically absorbs one missed scheduled
+   *  day so the run survives. */
+  bankedRestDays: number;
+  /** Missed scheduled days absorbed by banked rest so far. */
+  absorbedRestDays: number;
 }
 
-export function streaks(sessions: GymSession[], todayKey: string, cardio: GymCardio[] = []): Streaks {
+const weekdayOf = (key: string) =>
+  (new Date(key + "T12:00:00").getDay() + 6) % 7; // Mon=0
+
+export function streaks(
+  sessions: GymSession[], todayKey: string, cardio: GymCardio[] = [],
+  weekPlan?: (string | null)[]
+): Streaks {
   const days = [...new Set([...sessions.map((s) => s.date), ...cardio.map((c) => c.date)])].sort();
   const daySet = new Set(days);
-  let longest = 0, run = 0;
-  for (let i = 0; i < days.length; i++) {
-    run = i > 0 && addDaysKey(days[i - 1], 1) === days[i] ? run + 1 : 1;
-    longest = Math.max(longest, run);
+  const hasPlan = Boolean(weekPlan?.some(Boolean));
+
+  // Forward simulation for day run + earned rest bank. Rule, plainly:
+  // train 7 days in a run (planned rest days in between don't break
+  // it) and you bank 1 rest day, up to 2. Miss a scheduled day and a
+  // banked rest day is spent automatically — the run survives. With
+  // no week plan set, any missed day can be absorbed the same way.
+  // Today is grace: not training yet today spends/breaks nothing.
+  let run = 0, longest = 0, bank = 0, absorbed = 0;
+  if (days.length) {
+    const train = () => {
+      run++;
+      longest = Math.max(longest, run);
+      if (run % 7 === 0) bank = Math.min(2, bank + 1);
+    };
+    let cursor = days[0];
+    const yesterday = addDaysKey(todayKey, -1);
+    while (cursor <= yesterday) {
+      if (daySet.has(cursor)) train();
+      else if (hasPlan && !weekPlan![weekdayOf(cursor)]) {
+        // Planned rest: run pauses, doesn't break, doesn't count.
+      } else if (run > 0 && bank > 0) {
+        bank--; absorbed++; // earned rest absorbs the missed day
+      } else {
+        run = 0;
+      }
+      cursor = addDaysKey(cursor, 1);
+    }
+    if (daySet.has(todayKey)) train();
+    // If the run already broke before yesterday, current reads 0 —
+    // matching the old semantics (last trained Monday -> 0 by Sunday
+    // unless banked rest covered the gap).
   }
-  let current = 0;
-  let cursor = daySet.has(todayKey) ? todayKey : addDaysKey(todayKey, -1);
-  while (daySet.has(cursor)) { current++; cursor = addDaysKey(cursor, -1); }
 
   const weekSet = new Set(days.map((d) => weekStartKey(d)));
   let weekStreak = 0;
@@ -331,10 +370,12 @@ export function streaks(sessions: GymSession[], todayKey: string, cardio: GymCar
   return {
     trainingDays: days.length,
     totalSessions: sessions.length,
-    currentDayStreak: current,
+    currentDayStreak: run,
     longestDayStreak: longest,
     currentWeekStreak: weekStreak,
     sessionsThisWeek: sessions.filter((s) => s.date >= start && s.date < end).length,
+    bankedRestDays: bank,
+    absorbedRestDays: absorbed,
   };
 }
 

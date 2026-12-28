@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { usePlanner } from "@/components/planner/PlannerProvider";
 import { uid } from "@/lib/store";
 import { GROUP_LABEL, MUSCLE_GROUPS, type MuscleGroup } from "./muscles";
-import { EXERCISE_LIBRARY, searchLibrary } from "./library";
+import { EXERCISE_LIBRARY, getExerciseNote, searchLibrary, setExerciseNote } from "./library";
 
 export default function GymLibrary() {
   const { state, patch } = usePlanner();
@@ -18,6 +18,7 @@ export default function GymLibrary() {
   const [primary, setPrimary] = useState<MuscleGroup>("chest");
   const [equipment, setEquipment] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
+  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
 
   const results = useMemo(
     () => searchLibrary(query, group, gym.customExercises),
@@ -91,6 +92,43 @@ export default function GymLibrary() {
                 : ""}
               {e.note ? ` · ${e.note}` : ""}
             </div>
+            {(() => {
+              const userNote = getExerciseNote(gym, e.name, e.id);
+              const draft = noteDrafts[e.id];
+              return (
+                <div className="gym-exercise-note">
+                  {userNote && draft === undefined && (
+                    <p className="gym-note">📝 {userNote}</p>
+                  )}
+                  {draft === undefined ? (
+                    <button className="gym-undo" style={{ marginTop: 10 }}
+                      aria-label={`${userNote ? "Edit" : "Add"} note for ${e.name}`}
+                      onClick={() => setNoteDrafts((d) => ({ ...d, [e.id]: userNote }))}>
+                      {userNote ? "Edit note" : "+ Add note"}
+                    </button>
+                  ) : (
+                    <form onSubmit={(ev) => {
+                      ev.preventDefault();
+                      patch((st) => { setExerciseNote(st.gym, e.name, e.id, draft); return st; });
+                      setNoteDrafts((d) => { const n = { ...d }; delete n[e.id]; return n; });
+                      setMsg(draft.trim() ? `Note saved for ${e.name} — it shows in the logger.` : `Note cleared for ${e.name}.`);
+                    }}>
+                      <input value={draft} maxLength={240} autoFocus
+                        placeholder="e.g. seat height 4, grip wide"
+                        aria-label={`Your note for ${e.name}`}
+                        onChange={(ev) => setNoteDrafts((d) => ({ ...d, [e.id]: ev.target.value }))} />
+                      <span className="gym-note-actions">
+                        <button className="gym-undo" type="submit">Save note</button>
+                        <button className="gym-undo" type="button"
+                          onClick={() => setNoteDrafts((d) => { const n = { ...d }; delete n[e.id]; return n; })}>
+                          Cancel
+                        </button>
+                      </span>
+                    </form>
+                  )}
+                </div>
+              );
+            })()}
             {e.source === "custom" && (
               <button
                 className="gym-undo"

@@ -144,7 +144,7 @@ export default function GymProgress() {
     () => weeklyTrend(gym.sessions, todayKey, 8, gym.customExercises),
     [gym.sessions, todayKey, gym.customExercises]);
   const heat = useMemo(() => heatmap(gym.sessions, todayKey, 12, gym.cardio), [gym.sessions, gym.cardio, todayKey]);
-  const streak = useMemo(() => streaks(gym.sessions, todayKey, gym.cardio), [gym.sessions, gym.cardio, todayKey]);
+  const streak = useMemo(() => streaks(gym.sessions, todayKey, gym.cardio, gym.weekPlan), [gym.sessions, gym.cardio, gym.weekPlan, todayKey]);
   const bw = useMemo(() => bodyWeightSummary(gym.bodyWeight), [gym.bodyWeight]);
 
   const exerciseKey = pickedExercise ?? trained[0]?.key ?? null;
@@ -378,8 +378,13 @@ export default function GymProgress() {
               ))}
             </div>
             <p className="gym-note">
-              Last 12 weeks, Mon–Sun. Brighter = more sets. Rest days are
+  Last 12 weeks, Mon–Sun. Brighter = more sets. Rest days are
               part of the plan — the week streak is what matters.
+              {" "}🛌 Banked rest days: {streak.bankedRestDays}/2 — train 7 days
+              in a run to earn one (planned rest doesn&rsquo;t break the run);
+              a banked day automatically covers one missed scheduled day
+              {streak.absorbedRestDays > 0
+                ? ` (${streak.absorbedRestDays} covered so far)` : ""}.
             </p>
           </>
         ) : (

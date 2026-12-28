@@ -250,3 +250,107 @@ export function nextInRotation(gym: GymState): GymRoutine | null {
   }
   return gym.routines[0];
 }
+
+// ── first-time setup: Push/Pull/Legs starters ────────────────────────
+export const STARTER_PLAN: PlanDay[] = [
+  day("starter-push", "Push", "Chest · shoulders · triceps", [
+    "bb-bench-press", "inc-db-press", "db-shoulder-press", "cable-push-down",
+  ]),
+  day("starter-pull", "Pull", "Back · biceps", [
+    "lat-pull-down", "barbell-row", "face-pull", "barbell-curl",
+  ]),
+  day("starter-legs", "Legs", "Quads · hamstrings · calves", [
+    "squats", "leg-press", "leg-curl", "seated-calf-raise",
+  ]),
+];
+
+/** Seed Push/Pull/Legs starters. Idempotent by seedKey/name; assigns
+ *  Mon/Wed/Fri only when the week is empty. Mutates gym (patch()). */
+export function seedStarterPlan(gym: GymState, makeId: () => string): number {
+  let added = 0;
+  const ids: string[] = [];
+  for (const d of STARTER_PLAN) {
+    const existing = gym.routines.find(
+      (r) => r.seedKey === d.seedKey || r.name === d.name);
+    if (existing) { ids.push(existing.id); continue; }
+    const routine: GymRoutine = {
+      id: makeId(), name: d.name, focus: d.focus, seedKey: d.seedKey,
+      exercises: d.exercises.map((e) => ({
+        id: makeId(), exerciseId: e.exerciseId,
+        name: libraryById(e.exerciseId)?.name ?? e.exerciseId,
+        sets: e.sets, reps: 0,
+      })),
+    };
+    gym.routines.push(routine);
+    ids.push(routine.id);
+    added++;
+  }
+  if (gym.weekPlan.every((x) => !x))
+    gym.weekPlan = [ids[0] ?? null, null, ids[1] ?? null, null, ids[2] ?? null, null, null];
+  if (!gym.rotationNextId && ids.length) gym.rotationNextId = ids[0];
+  return added;
+}
+
+const STARTER_NAMES = new Set(["push", "pull", "legs"]);
+export const isStarterRoutine = (r: GymRoutine) =>
+  r.seedKey?.startsWith("starter-") || STARTER_NAMES.has(r.name.trim().toLowerCase());
+export const hasSeededPlan = (gym: GymState) =>
+  gym.routines.some((r) => r.seedKey?.startsWith("sugeesh-")
+    || /^Day [1-6] ·/.test(r.name));
+/** Sugeesh's duplicate case: generic starters beside his Day 1–6 plan. */
+export function duplicateStarters(gym: GymState): GymRoutine[] {
+  if (!hasSeededPlan(gym)) return [];
+  return gym.routines.filter(isStarterRoutine);
+}
+/** Remove starter routines only; logged sessions/history untouched.
+ *  Week assignments to them become Rest; rotation moves to Day 1
+ *  (or the first remaining routine). Mutates gym (patch()). */
+export function removeStarterRoutines(gym: GymState): number {
+  const starters = duplicateStarters(gym);
+  if (!starters.length) return 0;
+  const ids = new Set(starters.map((r) => r.id));
+  gym.routines = gym.routines.filter((r) => !ids.has(r.id));
+  gym.weekPlan = gym.weekPlan.map((x) => (x && ids.has(x) ? null : x));
+  if (gym.rotationNextId && ids.has(gym.rotationNextId)) {
+    const day1 = gym.routines.find((r) => r.seedKey === "sugeesh-day1")
+      ?? gym.routines[0];
+    if (day1) gym.rotationNextId = day1.id;
+    else delete gym.rotationNextId;
+  }
+  return starters.length;
+}
+
+/** Duplicate a routine (new ids, no seedKey so seeding stays honest). */
+export function copyRoutine(
+  gym: GymState, routineId: string, makeId: () => string
+): GymRoutine | null {
+  const source = gym.routines.find((r) => r.id === routineId);
+  if (!source) return null;
+  const copy: GymRoutine = {
+    id: makeId(),
+    name: `${source.name} copy`.slice(0, 80),
+    ...(source.focus ? { focus: source.focus } : {}),
+    exercises: source.exercises.map((e) => ({ ...e, id: makeId() })),
+  };
+  const at = gym.routines.findIndex((r) => r.id === routineId);
+  gym.routines.splice(at + 1, 0, copy);
+  return copy;
+}
+
+// ── per-exercise user notes ──────────────────────────────────────────
+export const exerciseNoteKey = (name: string, exerciseId?: string) =>
+  exerciseId ?? `name:${norm(name)}`;
+export function getExerciseNote(
+  gym: Pick<GymState, "exerciseNotes">, name: string, exerciseId?: string
+): string {
+  return gym.exerciseNotes?.[exerciseNoteKey(name, exerciseId)] ?? "";
+}
+export function setExerciseNote(
+  gym: GymState, name: string, exerciseId: string | undefined, note: string
+) {
+  if (!gym.exerciseNotes) gym.exerciseNotes = {};
+  const key = exerciseNoteKey(name, exerciseId);
+  const clean = note.trim().slice(0, 240);
+  if (clean) gym.exerciseNotes[key] = clean;
+  else delete gym.exerciseNotes[key];
+}

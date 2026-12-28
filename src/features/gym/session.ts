@@ -252,3 +252,76 @@ export function primaryGroupOf(
 ): MuscleGroup | null {
   return groupsForExercise(exercise, customs)[0] ?? null;
 }
+
+// ── progression hint ─────────────────────────────────────────────────
+export interface ProgressionHint {
+  kind: "up" | "match";
+  /** Suggested first-working-set weight (kg) for kind:"up". */
+  suggestedKg: number;
+  message: string;
+}
+
+/** Honest next-step hint from last time: all working sets hit the
+ *  rep target -> try a small jump; any set missed -> match last
+ *  time. Null with no history, no rep target, or bodyweight work. */
+export function progressionHint(
+  last: LastPerformance | null, targetReps: number, unit: WeightUnit = "kg"
+): ProgressionHint | null {
+  if (!last || targetReps <= 0 || last.topWeightKg <= 0 || !last.sets.length)
+    return null;
+  const hitAll = last.sets.every((s) => s.reps >= targetReps);
+  if (!hitAll)
+    return {
+      kind: "match", suggestedKg: last.topWeightKg,
+      message: `Match last time — ${last.summary}. Hit ${targetReps} on every set, then add weight.`,
+    };
+  const jumpKg = unit === "lb" ? 5 * 0.45359237 : 2.5;
+  const suggestedKg = Math.round((last.topWeightKg + jumpKg) * 100) / 100;
+  return {
+    kind: "up", suggestedKg,
+    message: `You hit ${targetReps} on every set last time — try ${fmtWeight(suggestedKg, unit)} today (+${unit === "lb" ? "5 lb" : "2.5 kg"}).`,
+  };
+}
+
+// ── repeat last workout ──────────────────────────────────────────────
+/** Most recent completed session with at least one working set. */
+export function lastCompletedSession(sessions: GymSession[]): GymSession | null {
+  return [...sessions]
+    .map((s, i) => ({ s, i }))
+    .sort((a, b) => b.s.date.localeCompare(a.s.date) || b.i - a.i)
+    .map(({ s }) => s)
+    .find((s) => s.entries.some((e) => e.sets.some((x) => x.done && !x.warmup)))
+    ?? null;
+}
+
+/** Start a new active session prefilled exactly from the last
+ *  completed one (exercises, weights, reps; warm-ups kept as W).
+ *  Routine link kept only if that routine still exists. */
+export function startRepeatLastSession(
+  gym: GymState, dateKey: string, nowMs: number, makeId: () => string
+): GymActiveSession | null {
+  const last = lastCompletedSession(gym.sessions);
+  if (!last) return null;
+  const routineStillExists = last.routineId
+    && gym.routines.some((r) => r.id === last.routineId);
+  const active: GymActiveSession = {
+    id: makeId(), title: last.title,
+    ...(routineStillExists ? { routineId: last.routineId } : {}),
+    date: dateKey, startedAt: nowMs,
+    entries: last.entries
+      .filter((e) => e.sets.some((x) => x.done))
+      .map((e) => {
+        const sets = e.sets.filter((x) => x.done)
+          .map((x) => ({ ...x, done: false }));
+        return {
+          id: makeId(), exercise: e.exercise,
+          ...(e.exerciseId ? { exerciseId: e.exerciseId } : {}),
+          targetSets: sets.filter((x) => !x.warmup).length || sets.length,
+          targetReps: 0,
+          sets,
+        };
+      }),
+  };
+  gym.activeSession = active;
+  return active;
+}

@@ -16,13 +16,13 @@ import { usePlanner } from "@/components/planner/PlannerProvider";
 import { uid, type GymActiveSession } from "@/lib/store";
 import { GROUP_LABEL } from "./muscles";
 import { isBarbellExercise, platePlan } from "./body";
-import { libraryById } from "./library";
+import { getExerciseNote, libraryById, setExerciseNote } from "./library";
 import { displayToKg, fmtVolume, fmtWeight, kgToDisplay } from "./units";
 import { searchLibrary } from "./library";
 import {
   activeCounts, addExerciseToActive, adjustRest, clearRest,
   discardActiveSession, finishActiveSession, lastPerformance,
-  primaryGroupOf, restRemainingSeconds, startFreestyleSession, startRest,
+  primaryGroupOf, progressionHint, restRemainingSeconds, startFreestyleSession, startRest,
   summarizeActive, type SessionSummary,
 } from "./session";
 
@@ -67,6 +67,7 @@ export default function GymSessionLogger() {
   const [summary, setSummary] = useState<SessionSummary | null>(null);
   const [burnKey, setBurnKey] = useState<string | null>(null);
   const [addQuery, setAddQuery] = useState("");
+  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [nowMs, setNowMs] = useState(() => Date.now());
   const summaryRef = useRef<HTMLDivElement>(null);
 
@@ -385,6 +386,65 @@ export default function GymSessionLogger() {
                 >✕</button>
               </div>
             </div>
+
+            {(() => {
+              const userNote = getExerciseNote(gym, entry.exercise, entry.exerciseId);
+              const draftNote = noteDrafts[entry.id];
+              const hint = progressionHint(last, entry.targetReps ?? 0, unit);
+              return (
+                <>
+                  {hint && (
+                    <p className={`gym-progression${hint.kind === "up" ? " up" : ""}`} role="status">
+                      <span>{hint.kind === "up" ? "📈" : "🎯"} {hint.message}</span>
+                      {hint.kind === "up" && (
+                        <button type="button" className="gym-undo"
+                          aria-label={`Apply ${fmtWeight(hint.suggestedKg, unit)} to first working set of ${entry.exercise}`}
+                          onClick={() => update((a) => {
+                            const e = a.entries.find((x) => x.id === entry.id);
+                            const first = e?.sets.find((x) => !x.warmup);
+                            if (first) first.weightKg = hint.suggestedKg;
+                          }, true)}>
+                          Apply {fmtWeight(hint.suggestedKg, unit)}
+                        </button>
+                      )}
+                    </p>
+                  )}
+                  <div className="gym-exercise-note">
+                    {userNote && draftNote === undefined && (
+                      <p className="gym-note">📝 {userNote}</p>
+                    )}
+                    {draftNote === undefined ? (
+                      <button type="button" className="gym-undo"
+                        aria-label={`${userNote ? "Edit" : "Add"} note for ${entry.exercise}`}
+                        onClick={() => setNoteDrafts((d) => ({ ...d, [entry.id]: userNote }))}>
+                        {userNote ? "Edit note" : "+ Add note"}
+                      </button>
+                    ) : (
+                      <form onSubmit={(ev) => {
+                        ev.preventDefault();
+                        patch((st) => {
+                          setExerciseNote(st.gym, entry.exercise, entry.exerciseId, draftNote);
+                          return st;
+                        });
+                        setNoteDrafts((d) => { const n = { ...d }; delete n[entry.id]; return n; });
+                      }}>
+                        <input value={draftNote} maxLength={240} autoFocus
+                          placeholder="e.g. seat height 4, grip wide"
+                          aria-label={`Your note for ${entry.exercise}`}
+                          onChange={(ev) => setNoteDrafts((d) => ({ ...d, [entry.id]: ev.target.value }))} />
+                        <span className="gym-note-actions">
+                          <button className="gym-undo" type="submit">Save note</button>
+                          <button className="gym-undo" type="button"
+                            onClick={() => setNoteDrafts((d) => { const n = { ...d }; delete n[entry.id]; return n; })}>
+                            Cancel
+                          </button>
+                        </span>
+                      </form>
+                    )}
+                  </div>
+                </>
+              );
+            })()}
 
             {!entry.skipped && (
               <>
