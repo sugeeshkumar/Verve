@@ -165,6 +165,20 @@ export const emptyGym = (): GymState => ({
   exerciseNotes: {},
 });
 
+// ── Bloom rooms slice (additive) ───────────────────────────────────────────
+export interface ReadingSession { id: string; bookId: string; date: string; pages: number; minutes: number; note: string; }
+export interface HappinessNote { id: string; date: string; text: string; }
+export interface FutureLetter { id: string; createdAt: string; openDate: string; title: string; body: string; openedAt?: string; }
+export interface SavingsJar { id: string; name: string; target: number; saved: number; icon: string; }
+export interface BloomState {
+  readingJournal: ReadingSession[];
+  happiness: HappinessNote[];
+  letters: FutureLetter[];
+  savingsJars: SavingsJar[];
+  lampOn: boolean;
+}
+export const emptyBloom = (): BloomState => ({ readingJournal: [], happiness: [], letters: [], savingsJars: [], lampOn: true });
+
 export interface Settings {
   name: string;
   themeMode: "auto" | "fixed";
@@ -187,6 +201,7 @@ export interface PlannerState {
   events: CalEvent[]; // Calendar phase, additive — older data loads with []
   notes: Note[]; // Notebook phase, additive — older data loads with []
   gym: GymState; // Gym mini-app (G1), additive — older data loads empty
+  bloom: BloomState; // Bloom rooms, additive — older data loads empty
 }
 
 export const STORAGE_KEY = "cozy-planner-v1";
@@ -211,7 +226,7 @@ export const defaultState = (): PlannerState => ({
     { id: uid(), name: "Tidy one small thing", icon: "🧺", xp: 5 },
     { id: uid(), name: "No phone before bed", icon: "🌙", xp: 10 },
   ],
-  days: {}, goals: [], books: [], money: [], skills: [], plans: [], quickTasks: [], events: [], notes: [], gym: emptyGym(),
+  days: {}, goals: [], books: [], money: [], skills: [], plans: [], quickTasks: [], events: [], notes: [], gym: emptyGym(), bloom: emptyBloom(),
 });
 
 // ── validation + migration ───────────────────────────────────────────────────
@@ -543,10 +558,42 @@ export function validateAndMigrate(input: unknown): ValidationResult {
     }
   }
 
+  const bloom = emptyBloom();
+  if (isObj(input.bloom)) {
+    const b = input.bloom;
+    const dateOk = (v: unknown): v is string => isStr(v) && /^\d{4}-\d{2}-\d{2}$/.test(v);
+    if (Array.isArray(b.readingJournal)) for (const r of b.readingJournal) {
+      if (isObj(r) && isStr(r.id) && isStr(r.bookId) && dateOk(r.date))
+        bloom.readingJournal.push({ id: r.id, bookId: r.bookId, date: r.date,
+          pages: isNum(r.pages) ? Math.min(10000, Math.max(0, Math.round(r.pages))) : 0,
+          minutes: isNum(r.minutes) ? Math.min(1440, Math.max(0, Math.round(r.minutes))) : 0,
+          note: isStr(r.note) ? r.note.slice(0, 500) : "" });
+    }
+    if (Array.isArray(b.happiness)) for (const h of b.happiness) {
+      if (isObj(h) && isStr(h.id) && dateOk(h.date) && isStr(h.text) && h.text.trim())
+        bloom.happiness.push({ id: h.id, date: h.date, text: h.text.trim().slice(0, 500) });
+    }
+    if (Array.isArray(b.letters)) for (const l of b.letters) {
+      if (isObj(l) && isStr(l.id) && dateOk(l.openDate) && isStr(l.body) && l.body.trim())
+        bloom.letters.push({ id: l.id, createdAt: dateOk(l.createdAt) ? l.createdAt : l.openDate,
+          openDate: l.openDate, title: isStr(l.title) ? l.title.slice(0, 120) : "Dear future me",
+          body: l.body.slice(0, 10000),
+          ...(dateOk(l.openedAt) ? { openedAt: l.openedAt } : {}) });
+    }
+    if (Array.isArray(b.savingsJars)) for (const j of b.savingsJars) {
+      if (isObj(j) && isStr(j.id) && isStr(j.name) && j.name.trim())
+        bloom.savingsJars.push({ id: j.id, name: j.name.trim().slice(0, 80),
+          target: isNum(j.target) ? Math.min(1e9, Math.max(0, j.target)) : 0,
+          saved: isNum(j.saved) ? Math.min(1e9, Math.max(0, j.saved)) : 0,
+          icon: isStr(j.icon) && j.icon ? j.icon.slice(0, 8) : "🫙" });
+    }
+    bloom.lampOn = b.lampOn !== false;
+  }
+
   if (errors.length) return { ok: false, errors };
   return {
     ok: true, migratedFrom: version,
-    state: { version: 2, settings, habits, days, goals, books, money, skills, plans, quickTasks, events, notes, gym },
+    state: { version: 2, settings, habits, days, goals, books, money, skills, plans, quickTasks, events, notes, gym, bloom },
   };
 }
 

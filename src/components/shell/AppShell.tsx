@@ -13,13 +13,32 @@ import AmbientBackground from "@/components/shell/AmbientBackground";
 import DataSafetyBanners from "@/components/shell/DataSafetyBanners";
 
 const NAV = [
-  { href: "/", label: "Home", icon: "⌂" },
-  { href: "/today", label: "Today", icon: "🌷" },
-  { href: "/week", label: "Calendar", icon: "🗓" },
-  { href: "/growth", label: "Growth", icon: "🌿" },
-  { href: "/life", label: "Life", icon: "🪙" },
+  { href: "/", label: "Overview", icon: "🌅" },
+  { href: "/week", label: "Agenda", icon: "📅" },
+  { href: "/today", label: "Habits", icon: "🌷" },
+  { href: "/life", label: "Life", icon: "💜" },
+  { href: "/gym", label: "Gym", icon: "🏋️" },
+];
+
+// Bloom rooms — desktop sidebar. Every room routes somewhere real:
+// built rooms anchor into Growth/Life sections, the rest land on the
+// closest existing section (labelled honestly there as coming next).
+const ROOMS = [
+  { href: "/", label: "Overview", icon: "🌅" },
+  { href: "/week", label: "Agenda", icon: "📅" },
+  { href: "/today", label: "Habits", icon: "🌱" },
+  { href: "/growth#reading-nook", label: "Reading nook", icon: "📚" },
+  { href: "/life#medication", label: "Medication", icon: "💊" },
+  { href: "/life#savings-jars", label: "Savings jars", icon: "🫙" },
+  { href: "/life#happiness-jar", label: "Happiness jar", icon: "💜" },
+  { href: "/life#future-me", label: "Dear future me", icon: "✉️" },
+  { href: "/life#year-in-colour", label: "Year in colour", icon: "🎨" },
+  { href: "/life#travel", label: "Travel", icon: "✈️" },
+  { href: "/life#home", label: "Home", icon: "🏠" },
+  { href: "/today#self-care", label: "Self-care", icon: "🧘" },
+  { href: "/growth", label: "Growth & goals", icon: "🌿" },
   { href: "/journal", label: "Notebook", icon: "📓" },
-  { href: "/settings", label: "Settings", icon: "⚙" },
+  { href: "/settings", label: "Settings", icon: "⚙️" },
 ];
 
 export default function AppShell({ children }: { children: ReactNode }) {
@@ -31,6 +50,19 @@ export default function AppShell({ children }: { children: ReactNode }) {
     <div data-theme={theme} className="shell">
       <AmbientBackground />
       <a className="skip-link" href="#main">Skip to content</a>
+      <aside className="bloom-sidebar" aria-label="Rooms">
+        <Link href="/" className="bloom-brand">Verve ✦ 2027<small>FROM SUNRISE TO MOONLIGHT</small></Link>
+        {ROOMS.map((r) => (
+          <Link key={r.href + r.label} href={r.href}
+            className={pathname === r.href.split("#")[0] && !r.href.includes("#") ? "bloom-room sel" : "bloom-room"}>
+            <span aria-hidden="true">{r.icon}</span>{r.label}
+          </Link>
+        ))}
+        <Link href="/gym" className="bloom-room gym-room">
+          <span aria-hidden="true">🏋️</span>
+          <span>Gym<small>Matte Mint · unchanged</small></span>
+        </Link>
+      </aside>
       <header className="topbar">
         <Link href="/" className="wordmark" aria-label="Verve — home">
           <span className="wordmark-leaf" aria-hidden="true">
