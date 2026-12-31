@@ -275,7 +275,7 @@ export default function GrowthView() {
         </Card>
       </Reveal>
 
-      <Bookshelf />
+      <div id="reading-nook" className="bloom-anchor"><Bookshelf /></div>
 
       {/* ── learning ──────────────────────────────────────────────────── */}
       <Reveal>

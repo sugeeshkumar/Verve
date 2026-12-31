@@ -17,6 +17,7 @@ import {
   SPINE_PALETTE, bookProgressPct, finishEstimate, finishedThisYear,
   pagesToGo, spineFor,
 } from "@/lib/books";
+import { pagesThisWeek, readingStreak } from "@/lib/bloom";
 
 const COVERS = ["📗", "📘", "📕", "📙", "📓", "🌿", "🌊", "🌙", "🦉", "🌸"];
 const STATUSES = [
@@ -100,6 +101,9 @@ export default function Bookshelf() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [bookTitle, setBookTitle] = useState("");
   const [bookAuthor, setBookAuthor] = useState("");
+  const [sessPages, setSessPages] = useState("");
+  const [sessMinutes, setSessMinutes] = useState("");
+  const [sessNote, setSessNote] = useState("");
 
   const reading = state.books.filter((b) => b.status === "reading");
   const want = state.books.filter((b) => b.status === "want");
@@ -203,14 +207,22 @@ export default function Bookshelf() {
     <Reveal>
       <Card>
         <SectionHeading
-          title="Library 📚"
+          title="Reading nook 📚"
           hint={
             finishedCount > 0
               ? `${finishedCount} finished this year. Tap any book for its details.`
               : "Tap any book for its details, pages and notes."
           }
         />
-        <div className="library">
+        <div className="row" style={{ flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+          <span className="chip">📖 {pagesThisWeek(state.bloom.readingJournal, todayKey)} pages this week</span>
+          <span className="chip">🔥 {readingStreak(state.bloom.readingJournal, todayKey)}-day reading streak</span>
+          <button className="chip" aria-pressed={state.bloom.lampOn}
+            onClick={() => patch((st) => { st.bloom.lampOn = !st.bloom.lampOn; return st; })}>
+            {state.bloom.lampOn ? "🛋️ Lamp on" : "🛋️ Lamp off"}
+          </button>
+        </div>
+        <div className={`library${state.bloom.lampOn ? " lamp-glow" : ""}`}>
           {shelf("Reading", reading, "reading", "Nothing open right now — pick one from To read 🌱", "🪴")}
           {shelf("To read", want, "spines", "This shelf is waiting for its first book.", "📖")}
           {shelf("Finished", finished, "spines", "Finished books will stand here, spines out.", "🕯️")}
@@ -360,6 +372,52 @@ export default function Bookshelf() {
                 </>
               )}
 
+              <label className="small">Reading journal — log a session</label>
+              <div className="book-pages-row">
+                <div><label className="small" htmlFor={`sess-pages-${open.id}`}>Pages read</label>
+                  <input id={`sess-pages-${open.id}`} type="number" min={0} inputMode="numeric"
+                    value={sessPages} placeholder="10" onChange={(e) => setSessPages(e.target.value)} /></div>
+                <div><label className="small" htmlFor={`sess-min-${open.id}`}>Minutes</label>
+                  <input id={`sess-min-${open.id}`} type="number" min={0} inputMode="numeric"
+                    value={sessMinutes} placeholder="20" onChange={(e) => setSessMinutes(e.target.value)} /></div>
+              </div>
+              <input type="text" value={sessNote} placeholder="A note before you close it…"
+                aria-label="Reading session note" onChange={(e) => setSessNote(e.target.value)} />
+              <div>
+                <Button onClick={() => {
+                  const pages = Math.max(0, Math.round(Number(sessPages) || 0));
+                  const minutes = Math.max(0, Math.round(Number(sessMinutes) || 0));
+                  if (!pages && !minutes && !sessNote.trim()) return;
+                  patch((st) => {
+                    st.bloom.readingJournal.push({ id: uid(), bookId: open.id, date: todayKey, pages, minutes, note: sessNote.trim() });
+                    const b = st.books.find((x) => x.id === open.id);
+                    if (b && pages > 0) {
+                      if (b.pages) {
+                        b.currentPage = Math.min(b.pages, (b.currentPage ?? 0) + pages);
+                        b.progress = Math.round((b.currentPage / b.pages) * 100);
+                        if (b.currentPage >= b.pages) { b.status = "finished"; if (!b.finishedAt) b.finishedAt = todayKey; }
+                        else if (b.status === "want") b.status = "reading";
+                      } else if (b.status === "want") b.status = "reading";
+                    }
+                    return st;
+                  });
+                  setSessPages(""); setSessMinutes(""); setSessNote("");
+                }}>Log session</Button>
+              </div>
+              {state.bloom.readingJournal.filter((r) => r.bookId === open.id).length > 0 && (
+                <div>
+                  <div className="small">Past sessions</div>
+                  {[...state.bloom.readingJournal].filter((r) => r.bookId === open.id)
+                    .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8).map((r) => (
+                    <div key={r.id} className="row" style={{ gap: 6 }}>
+                      <span className="small grow">{r.date} · {r.pages} pages{r.minutes ? ` · ${r.minutes} min` : ""}{r.note ? ` — ${r.note}` : ""}</span>
+                      <button className="iconbtn" aria-label="Delete reading session"
+                        onClick={() => patch((st) => { st.bloom.readingJournal = st.bloom.readingJournal.filter((x) => x.id !== r.id); return st; })}>✕</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               <label className="small">Rating</label>
               <div className="row book-stars-row" role="group" aria-label={`Rate ${open.title}`}>
                 {[1, 2, 3, 4, 5].map((n) => (
@@ -428,7 +486,7 @@ export default function Bookshelf() {
                   <Button
                     variant="ghost"
                     onClick={() => {
-                      patch((s) => { s.books = s.books.filter((x) => x.id !== open.id); return s; });
+                      patch((s) => { s.books = s.books.filter((x) => x.id !== open.id); s.bloom.readingJournal = s.bloom.readingJournal.filter((x) => x.bookId !== open.id); return s; });
                       setOpenId(null); setConfirmDelete(false);
                     }}
                   >

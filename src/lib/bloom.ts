@@ -69,7 +69,7 @@ export function parseQuickCapture(text: string, todayKey: string):
     startMin = h * 60 + Number(m[2] ?? 0);
     t = t.replace(m[0], "");
   }
-  const title = t.replace(/\s+/g, " ").replace(/\s+at$/i, "").trim();
+  const title = t.replace(/\s+/g, " ").trim().replace(/\s+at$/i, "");
   return title ? { title: title[0].toUpperCase() + title.slice(1), date, startMin } : null;
 }
 

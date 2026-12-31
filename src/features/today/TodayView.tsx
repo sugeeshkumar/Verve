@@ -338,9 +338,9 @@ export default function TodayView() {
       </Reveal>
 
       <Reveal>
-        <Card>
+        <div id="self-care" className="bloom-anchor"><Card>
           <SectionHeading
-            title="Breathe"
+            title="Self-care · Breathe"
             hint="Four counts in, hold, out, rest. A minute is plenty."
           />
           <div className="breath-wrap">
@@ -392,7 +392,7 @@ export default function TodayView() {
               </div>
             )}
           </div>
-        </Card>
+        </Card></div>
       </Reveal>
 
       <Reveal>
