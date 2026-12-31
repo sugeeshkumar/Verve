@@ -24,6 +24,7 @@ import {
   habitConsistency, nextPlanDate, plansForDay, streakFor, toKey, totalXp, uid,
 } from "@/lib/store";
 import { spineFor } from "@/lib/books";
+import { FLOWERS, parseQuickCapture } from "@/lib/bloom";
 import { MODULES } from "@/lib/modules";
 import { gymHubSummary } from "@/features/gym/hub";
 import { GardenTree, HabitTiles, MoodCheckin, WaterGlass } from "@/components/planner/widgets";
@@ -34,6 +35,9 @@ export default function HomeView() {
   const [waterNonce, setWaterNonce] = useState(0);
   const [bloomNonce, setBloomNonce] = useState(0);
   const [popId, setPopId] = useState<string | null>(null);
+  const [sky, setSky] = useState<string | null>(null);
+  const [capture, setCapture] = useState("");
+  const [captureMsg, setCaptureMsg] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
   const heroRef = useRef<HTMLElement>(null);
@@ -115,55 +119,98 @@ export default function HomeView() {
 
   return (
     <div ref={rootRef} className="home-motion">
-      {/* ── hero ─────────────────────────────────────────────────────── */}
-      <motion.header
-        ref={heroRef}
-        className="hero hero-home"
-        style={{ opacity: heroOpacity }}
-      >
-        <motion.div className="hero-scene" style={{ y: sceneY }}>
-          <AnimatePresence mode="wait">
-            <Scene key={`${theme}-${lighting}`} theme={theme} lighting={lighting} />
-          </AnimatePresence>
-        </motion.div>
-        <div className="home-drift" aria-hidden="true">
-          {[
-            { left: "8%", top: "22%" }, { left: "22%", top: "58%" },
-            { left: "46%", top: "16%" }, { left: "63%", top: "46%" },
-            { left: "80%", top: "24%" }, { left: "90%", top: "62%" },
-          ].map((pos, i) => (
-            <span key={i} className={lighting === "night" ? "firefly" : "leaf"} style={pos}>
-              {lighting === "night" ? "" : "🍃"}
-            </span>
-          ))}
-        </div>
-        <motion.div className="hero-text" style={{ y: textY }}>
-          <div className="date" data-home-hero>{fmtDate(todayKey)}</div>
-          <h1 data-home-hero>
-            {greetingForHour(hour)}, {state.settings.name}
-          </h1>
-          <div className="sub" data-home-hero>
-            {allDone
-              ? "Every star is shining. All done ✨"
-              : day.focus?.trim()
-                ? `Today's focus: ${day.focus}`
-                : "Grow at your own pace 🌿"}
+      {/* ── Bloom Overview hero: luminous landscape + today's garden ── */}
+      <header className="bloom-hero" data-sky={sky ?? (lighting === "sunrise" ? "dawn" : lighting)}>
+        <div className="bloom-hero-inner">
+          <div className="date">{fmtDate(todayKey)} · Verve ✦ 2027</div>
+          <h1>{greetingForHour(hour)}, {state.settings.name}.<br /><em>See your habits come to life.</em></h1>
+          <div className="sub" style={{ color: "#fff" }}>
+            From sunrise… to moonlight. {done}/{state.habits.length} rituals bloomed · {xp} XP · 🔥 {streak} day streak
+            {day.focus?.trim() ? ` · Focus: ${day.focus}` : ""}
           </div>
-          <div className="hero-meta" data-home-hero>
-            <Pill>🌿 {level.current.name} · {xp} XP</Pill>
-            <Pill>🔥 {streak} day streak</Pill>
-            <Pill>✅ {done}/{state.habits.length} habits</Pill>
+          <div className="bloom-sky" role="group" aria-label="Sky">
+            {[["dawn","🌅 Dawn"],["day","☀️ Day"],["sunset","🌇 Sunset"],["night","🌙 Night"]].map(([id,label]) => (
+              <button key={id} className={(sky ?? (lighting === "sunrise" ? "dawn" : lighting)) === id ? "sel" : ""}
+                aria-pressed={(sky ?? (lighting === "sunrise" ? "dawn" : lighting)) === id}
+                onClick={() => setSky(id)}>{label}</button>
+            ))}
           </div>
-          <div data-home-hero>
+          <div className="bloom-garden" aria-label="Today's garden">
+            {state.habits.map((h, i) => {
+              const isDone = day.doneHabits.includes(h.id);
+              return (
+                <button key={h.id} className={`bloom-flower${isDone ? " done" : ""}`}
+                  aria-pressed={isDone} onClick={() => toggleHabit(h.id, h.xp)}>
+                  <span className="fl" aria-hidden="true">{isDone ? FLOWERS[i % FLOWERS.length] : "🌱"}</span>
+                  <span className="fn">{h.icon} {h.name}</span>
+                  <span className="fx">{isDone ? `Bloomed · +${h.xp} XP` : `Tap to bloom · ${h.xp} XP`}</span>
+                </button>
+              );
+            })}
+            {state.habits.length === 0 && <p style={{ color: "#fff" }}>Your garden is waiting for its first habit — add one in Habits.</p>}
+          </div>
+          <div style={{ marginTop: 12 }}>
             <ProgressBar value={level.progress} label="Progress to next level" />
-            <div className="sub" style={{ fontSize: 13.5, marginTop: 7 }}>
-              {level.next
-                ? `${level.next.xp - xp} XP to ${level.next.name}`
-                : "Highest level reached 🌳"}
+            <div className="sub" style={{ color: "#fff", fontSize: 13 }}>
+              🌿 {level.current.name}{level.next ? ` · ${level.next.xp - xp} XP to ${level.next.name}` : " · highest level 🌳"}
             </div>
           </div>
-        </motion.div>
-      </motion.header>
+        </div>
+      </header>
+
+      <div className="bloom-rooms">
+        <div className="bloom-room-card">
+          <span className="ic" aria-hidden="true">📅</span><b>Agenda today</b>
+          {state.events.filter((e) => e.date === todayKey).sort((a,b)=>a.startMin-b.startMin).slice(0,3).map((e) => (
+            <small key={e.id} style={{ display: "block" }}>
+              {String(Math.floor(e.startMin/60)).padStart(2,"0")}:{String(e.startMin%60).padStart(2,"0")} · {e.title}
+            </small>
+          ))}
+          {state.events.every((e) => e.date !== todayKey) && <small>Nothing scheduled — a clear sky.</small>}
+          <small style={{ display: "block", marginTop: 6 }}><Link href="/week">Open Agenda →</Link></small>
+        </div>
+        <div className="bloom-room-card">
+          <span className="ic" aria-hidden="true">💧</span><b>Hydration</b>
+          <small>{day.water} of {state.settings.waterGoal} glasses — a glass at a time.</small>
+          <div className="jar-bar" style={{ marginTop: 8 }}><div style={{ width: `${Math.min(100,(day.water/Math.max(1,state.settings.waterGoal))*100)}%` }} /></div>
+        </div>
+        <div className="bloom-room-card">
+          <span className="ic" aria-hidden="true">🌙</span><b>Sleep</b>
+          <small>{day.sleepMinutes ? `${Math.floor(day.sleepMinutes/60)}h ${day.sleepMinutes%60}m last night. Rest is progress, too.` : "Log last night in Habits — rest is progress, too."}</small>
+        </div>
+        <div className="bloom-room-card">
+          <span className="ic" aria-hidden="true">✨</span><b>Quick capture</b>
+          <small>“Coffee with Mia tomorrow 5pm”</small>
+          <div className="addrow" style={{ marginTop: 8 }}>
+            <input type="text" value={capture} placeholder="What's on your mind?"
+              aria-label="Quick capture" onChange={(e) => setCapture(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") document.getElementById("capture-add")?.click(); }} />
+            <Button id="capture-add" onClick={() => {
+              const parsed = parseQuickCapture(capture, todayKey);
+              if (!parsed) return;
+              patch((st) => { st.events.push({ id: uid(), ...parsed, durationMin: 60 }); return st; });
+              setCaptureMsg(`Added “${parsed.title}” to ${parsed.date}.`);
+              setCapture("");
+            }}>Add</Button>
+          </div>
+          {captureMsg && <small role="status">{captureMsg}</small>}
+        </div>
+      </div>
+
+      <nav className="bloom-rooms" aria-label="Rooms">
+        {[
+          ["/growth#reading-nook","📚","Reading nook", reading ? `Reading “${reading.title}”` : "Pick up where you left off"],
+          ["/life#happiness-jar","💜","Happiness jar", `${state.bloom.happiness.length} moments kept`],
+          ["/life#future-me","✉️","Dear future me", `${state.bloom.letters.filter((l)=>!l.openedAt).length} sealed`],
+          ["/life#savings-jars","🫙","Savings jars", `${state.bloom.savingsJars.length} jars growing`],
+          ["/life#year-in-colour","🎨","Year in colour","Your mood, all year"],
+          ["/journal","📓","Notebook","A quiet ending to the day"],
+        ].map(([href,ic,title,sub]) => (
+          <Link key={href} href={href} className="bloom-room-card">
+            <span className="ic" aria-hidden="true">{ic}</span><b>{title}</b><small>{sub}</small>
+          </Link>
+        ))}
+      </nav>
 
       <div data-home-reveal><QuickUpdate /></div>
 
@@ -190,10 +237,10 @@ export default function HomeView() {
         return (
           <div data-home-reveal key={m.id}>
             <section className="module-entry module-gym module-gym-rich"
-              aria-label="Gym — The Forge">
+              aria-label="Gym">
               <span className="module-entry-icon" aria-hidden="true">{m.icon}</span>
               <span className="module-entry-text">
-                <strong>Gym · The Forge</strong>
+                <strong>Gym</strong>
                 {g.state === "empty" ? (
                   <small>
                     Your training space is ready — add your 6-day plan and

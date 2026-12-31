@@ -1332,3 +1332,66 @@ a.coming-up-item:hover { text-decoration: underline; }
 @media (max-width: 640px) {
   .cal-month-chip.workout { display: block; }
 }
+
+/* ── Bloom Luminous hub (B1) ─────────────────────────────────────────────
+   Luminous purple day-to-night identity, glass cards, serif headlines,
+   desktop room sidebar. Themes preserved as hue variants. Gym is scoped
+   [data-app="gym"] in gym.css and untouched by everything below. */
+[data-theme="meadow"]{--bg:#1d1430;--surface:rgba(255,255,255,.07);--surface-2:rgba(255,255,255,.1);--ink:#f3efff;--muted:#cbbde6;--accent:#b388eb;--accent-ink:#241239;--accent-soft:rgba(179,136,235,.2);--warm:#f2c14e;--line:rgba(255,255,255,.14);--hero-ink:#fff;--chip:rgba(255,255,255,.09)}
+[data-theme="coral"]{--bg:#12262e;--surface:rgba(255,255,255,.07);--surface-2:rgba(255,255,255,.1);--ink:#eef7f2;--muted:#a9c4bc;--accent:#e3b98a;--accent-ink:#2a2118;--accent-soft:rgba(227,185,138,.18);--warm:#e8a58c;--line:rgba(255,255,255,.14);--hero-ink:#fff;--chip:rgba(255,255,255,.09)}
+[data-theme="koi"]{--bg:#2a1a20;--surface:rgba(255,255,255,.07);--surface-2:rgba(255,255,255,.1);--ink:#fdf3e7;--muted:#d8bfa8;--accent:#e8a58c;--accent-ink:#331a10;--accent-soft:rgba(232,165,140,.18);--warm:#f2c14e;--line:rgba(255,255,255,.14);--hero-ink:#fff;--chip:rgba(255,255,255,.09)}
+[data-theme="night"]{--bg:#100b1e;--surface:rgba(255,255,255,.06);--surface-2:rgba(255,255,255,.09);--ink:#f3efff;--muted:#b7a8d9;--accent:#d9be8c;--accent-ink:#26200f;--accent-soft:rgba(217,190,140,.16);--warm:#c9a7eb;--line:rgba(255,255,255,.13);--hero-ink:#fff;--chip:rgba(255,255,255,.08)}
+[data-theme="christmas"]{--bg:#14231c;--surface:rgba(255,255,255,.06);--surface-2:rgba(255,255,255,.09);--ink:#f2eee1;--muted:#afbca9;--accent:#d9a08c;--accent-ink:#2e1d16;--accent-soft:rgba(217,160,140,.16);--warm:#d9be8c;--line:rgba(255,255,255,.13);--hero-ink:#fff;--chip:rgba(255,255,255,.08)}
+.shell{background:radial-gradient(ellipse 90% 520px at 50% -140px,var(--accent-soft),transparent 70%),linear-gradient(180deg,var(--bg),#0d0918 130%);color:var(--ink)}
+.shell::before{mix-blend-mode:screen;opacity:.18}
+.card,.widget{background:var(--surface);border:1px solid var(--line);backdrop-filter:blur(10px);border-radius:20px}
+input,textarea,select{background:rgba(0,0,0,.22)!important;color:var(--ink)!important;border-color:var(--line)!important}
+input::placeholder,textarea::placeholder{color:var(--muted)}
+.page-heading h1,.section-heading h2,.card h2{font-family:var(--serif)}
+.eyebrow{color:var(--accent)}
+/* sidebar */
+.bloom-sidebar{display:none}
+@media(min-width:960px){
+  .topbar{display:none}
+  .bloom-sidebar{display:flex;flex-direction:column;gap:2px;position:fixed;left:0;top:0;bottom:0;width:224px;padding:22px 14px;z-index:15;background:rgba(255,255,255,.04);border-right:1px solid var(--line);backdrop-filter:blur(12px);overflow-y:auto}
+  .app{margin-left:224px;max-width:1060px}
+  nav.tabs{display:none!important}
+}
+.bloom-brand{font-family:var(--serif);font-size:19px;letter-spacing:.06em;padding:2px 10px 14px;color:var(--ink);text-decoration:none}
+.bloom-brand small{display:block;font-size:11px;color:var(--muted);letter-spacing:.14em}
+.bloom-room{display:flex;gap:9px;align-items:center;padding:8px 10px;border-radius:11px;color:var(--muted);text-decoration:none;font-size:14px;font-weight:550}
+.bloom-room:hover{background:var(--accent-soft);color:var(--ink)}
+.bloom-room.sel{background:var(--accent-soft);color:var(--ink)}
+.bloom-room.gym-room{margin-top:14px;background:#0a0f0d;border:1px solid #1e2a24;color:#e8f5ee}
+.bloom-room.gym-room small{color:#34d399;display:block;font-size:10.5px}
+nav.tabs{background:rgba(20,14,36,.92);border-color:var(--line)}
+/* overview hero + garden */
+.bloom-hero{border-radius:24px;overflow:hidden;border:1px solid var(--line);margin-bottom:18px;background:linear-gradient(180deg,#7b5ea7,#e8a2b8 58%,#5d7a52)}
+.bloom-hero[data-sky="dawn"]{background:linear-gradient(180deg,#8ec5ff,#f6c9a0 58%,#6d8a5a)}
+.bloom-hero[data-sky="day"]{background:linear-gradient(180deg,#6db3e8,#bfe3f2 58%,#6d9a52)}
+.bloom-hero[data-sky="night"]{background:linear-gradient(180deg,#191127,#3a2a5e 58%,#24351f)}
+.bloom-hero-inner{padding:22px;color:#fff}
+.bloom-hero h1{font-family:var(--serif);font-weight:600;font-size:clamp(28px,5vw,42px);line-height:1.12;text-shadow:0 2px 14px rgba(0,0,0,.35)}
+.bloom-hero h1 em{font-style:italic}
+.bloom-sky{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.bloom-sky button{border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.25);color:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:12.5px;cursor:pointer;min-height:36px}
+.bloom-sky button.sel{background:#fff;color:#33204f;font-weight:700}
+.bloom-garden{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.bloom-flower{flex:1 1 120px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.22);color:#fff;border-radius:16px;padding:12px 10px;cursor:pointer;font:inherit;text-align:center;min-height:96px;touch-action:manipulation}
+.bloom-flower .fl{font-size:30px;display:block;filter:grayscale(1) opacity(.55);transition:transform .35s,filter .35s}
+.bloom-flower.done .fl{filter:none;transform:scale(1.18)}
+.bloom-flower .fn{font-size:12.5px;font-weight:650;display:block;margin-top:5px}
+.bloom-flower .fx{font-size:11px;opacity:.85}
+.bloom-rooms{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:18px}
+.bloom-room-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;text-decoration:none;color:var(--ink);display:block}
+.bloom-room-card .ic{font-size:24px}.bloom-room-card b{display:block;margin:6px 0 2px;font-family:var(--serif);font-size:17px}
+.bloom-room-card small{color:var(--muted)}
+.bloom-anchor{scroll-margin-top:24px}
+.year-colour{display:grid;grid-template-columns:repeat(auto-fill,minmax(13px,1fr));gap:3px}
+.year-colour span{aspect-ratio:1;border-radius:3px;background:rgba(255,255,255,.1)}
+.jar-bar{height:10px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden}
+.jar-bar>div{height:100%;background:linear-gradient(90deg,#f2c14e,#e8a2b8);border-radius:99px;transition:width .5s}
+.library{background:linear-gradient(180deg,rgba(90,58,32,.35),rgba(60,38,20,.45));border-radius:18px;padding:14px 12px 4px;border:1px solid rgba(214,178,128,.35)}
+.library-plank{background:linear-gradient(180deg,#8a5a34,#5d3a1e)!important;height:12px;border-radius:3px;box-shadow:0 6px 12px rgba(0,0,0,.4)}
+.lamp-glow{box-shadow:0 0 42px 10px rgba(242,193,78,.35) inset}
+@media(prefers-reduced-motion:reduce){.bloom-flower .fl{transition:none}}
