@@ -17,6 +17,7 @@ import {
   totalXp, uid,
 } from "@/lib/store";
 import { GardenTree, HabitTiles, MoodCheckin, WaterGlass } from "@/components/planner/widgets";
+import WellbeingStudio from "./WellbeingStudio";
 
 export default function TodayView() {
   const {
@@ -338,6 +339,7 @@ export default function TodayView() {
       </Reveal>
 
       <Reveal>
+        <WellbeingStudio />
         <div id="self-care" className="bloom-anchor"><Card>
           <SectionHeading
             title="Self-care · Breathe"

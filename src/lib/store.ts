@@ -170,14 +170,25 @@ export interface ReadingSession { id: string; bookId: string; date: string; page
 export interface HappinessNote { id: string; date: string; text: string; }
 export interface FutureLetter { id: string; createdAt: string; openDate: string; title: string; body: string; openedAt?: string; }
 export interface SavingsJar { id: string; name: string; target: number; saved: number; icon: string; }
+export interface Medication { id: string; name: string; time: string; tabletsLeft: number; perDose: number; }
+export interface MedLog { id: string; medId: string; date: string; }
+export interface PackingItem { id: string; label: string; done: boolean; }
+export interface Trip { id: string; destination: string; startDate: string; endDate: string; packing: PackingItem[]; }
+export interface Chore { id: string; name: string; recurrence: "daily" | "weekly"; weekday: number; lastDone?: string; }
+export interface AgendaSticker { id: string; date: string; emoji: string; text: string; }
+export interface VisionCard { id: string; title: string; emoji: string; text: string; color: string; imageUrl?: string; }
 export interface BloomState {
   readingJournal: ReadingSession[];
   happiness: HappinessNote[];
   letters: FutureLetter[];
   savingsJars: SavingsJar[];
   lampOn: boolean;
+  medications: Medication[]; medLog: MedLog[]; trips: Trip[]; chores: Chore[];
+  stickers: AgendaSticker[]; vision: VisionCard[];
+  palette: string; landscape: string;
 }
-export const emptyBloom = (): BloomState => ({ readingJournal: [], happiness: [], letters: [], savingsJars: [], lampOn: true });
+export const emptyBloom = (): BloomState => ({ readingJournal: [], happiness: [], letters: [], savingsJars: [], lampOn: true,
+  medications: [], medLog: [], trips: [], chores: [], stickers: [], vision: [], palette: "luminous", landscape: "garden" });
 
 export interface Settings {
   name: string;
@@ -587,6 +598,45 @@ export function validateAndMigrate(input: unknown): ValidationResult {
           saved: isNum(j.saved) ? Math.min(1e9, Math.max(0, j.saved)) : 0,
           icon: isStr(j.icon) && j.icon ? j.icon.slice(0, 8) : "🫙" });
     }
+    if (Array.isArray(b.medications)) for (const m of b.medications) {
+      if (isObj(m) && isStr(m.id) && isStr(m.name) && m.name.trim())
+        bloom.medications.push({ id: m.id, name: m.name.trim().slice(0,80),
+          time: isStr(m.time) && /^\d{2}:\d{2}$/.test(m.time) ? m.time : "08:00",
+          tabletsLeft: isNum(m.tabletsLeft) ? Math.min(100000, Math.max(0, Math.round(m.tabletsLeft))) : 0,
+          perDose: isNum(m.perDose) ? Math.min(100, Math.max(1, Math.round(m.perDose))) : 1 });
+    }
+    if (Array.isArray(b.medLog)) for (const l of b.medLog) {
+      if (isObj(l) && isStr(l.id) && isStr(l.medId) && dateOk(l.date))
+        bloom.medLog.push({ id: l.id, medId: l.medId, date: l.date });
+    }
+    if (Array.isArray(b.trips)) for (const t of b.trips) {
+      if (isObj(t) && isStr(t.id) && isStr(t.destination) && t.destination.trim() && dateOk(t.startDate))
+        bloom.trips.push({ id: t.id, destination: t.destination.trim().slice(0,100), startDate: t.startDate,
+          endDate: dateOk(t.endDate) ? t.endDate : t.startDate,
+          packing: Array.isArray(t.packing) ? t.packing.filter((x): x is Record<string,unknown> => isObj(x) && isStr(x.id) && isStr(x.label))
+            .map((x) => ({ id: x.id as string, label: (x.label as string).slice(0,100), done: x.done === true })) : [] });
+    }
+    if (Array.isArray(b.chores)) for (const c of b.chores) {
+      if (isObj(c) && isStr(c.id) && isStr(c.name) && c.name.trim())
+        bloom.chores.push({ id: c.id, name: c.name.trim().slice(0,100),
+          recurrence: c.recurrence === "weekly" ? "weekly" : "daily",
+          weekday: isNum(c.weekday) ? Math.min(6, Math.max(0, Math.round(c.weekday))) : 0,
+          ...(dateOk(c.lastDone) ? { lastDone: c.lastDone } : {}) });
+    }
+    if (Array.isArray(b.stickers)) for (const st of b.stickers) {
+      if (isObj(st) && isStr(st.id) && dateOk(st.date))
+        bloom.stickers.push({ id: st.id, date: st.date, emoji: isStr(st.emoji) ? st.emoji.slice(0,8) : "⭐",
+          text: isStr(st.text) ? st.text.slice(0,80) : "" });
+    }
+    if (Array.isArray(b.vision)) for (const v of b.vision) {
+      if (isObj(v) && isStr(v.id) && isStr(v.title) && v.title.trim())
+        bloom.vision.push({ id: v.id, title: v.title.trim().slice(0,100),
+          emoji: isStr(v.emoji) ? v.emoji.slice(0,8) : "✨", text: isStr(v.text) ? v.text.slice(0,300) : "",
+          color: isStr(v.color) ? v.color.slice(0,30) : "#b388eb",
+          ...(isStr(v.imageUrl) && v.imageUrl.length < 2000000 ? { imageUrl: v.imageUrl } : {}) });
+    }
+    if (isStr(b.palette)) bloom.palette = b.palette.slice(0,40);
+    if (isStr(b.landscape)) bloom.landscape = b.landscape.slice(0,40);
     bloom.lampOn = b.lampOn !== false;
   }
 

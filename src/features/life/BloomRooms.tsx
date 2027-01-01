@@ -10,6 +10,7 @@ import { usePlanner } from "@/components/planner/PlannerProvider";
 import { Button, Card, SectionHeading, inr } from "@/components/ui/primitives";
 import { uid } from "@/lib/store";
 import { MOOD_COLOURS, jarPct, letterSealed, yearColourDays } from "@/lib/bloom";
+import BloomLifeRooms from "./BloomLifeRooms";
 
 export default function BloomRooms() {
   const { state, patch, todayKey } = usePlanner();
@@ -173,27 +174,7 @@ export default function BloomRooms() {
         </Card>
       </div>
 
-      <div id="medication" className="bloom-anchor">
-        <Card>
-          <SectionHeading title="Medication 💊"
-            hint="Coming in the next phase — a simple “Did I take it?” log with tablet counts." />
-          <p className="hint">Until then, a daily habit works well: <Link href="/today">add it in Habits →</Link></p>
-        </Card>
-      </div>
-      <div id="travel" className="bloom-anchor">
-        <Card>
-          <SectionHeading title="Travel ✈️"
-            hint="Coming in the next phase — trips, packing lists and countdowns." />
-          <p className="hint">Plan dates below, save towards them in a jar above.</p>
-        </Card>
-      </div>
-      <div id="home" className="bloom-anchor">
-        <Card>
-          <SectionHeading title="Home 🏠"
-            hint="Coming in the next phase — chores, one less at a time." />
-          <p className="hint">Quick to-do on Overview covers sudden jobs today.</p>
-        </Card>
-      </div>
+      <BloomLifeRooms />
     </>
   );
 }

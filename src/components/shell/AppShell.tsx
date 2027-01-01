@@ -35,7 +35,7 @@ const ROOMS = [
   { href: "/life#year-in-colour", label: "Year in colour", icon: "🎨" },
   { href: "/life#travel", label: "Travel", icon: "✈️" },
   { href: "/life#home", label: "Home", icon: "🏠" },
-  { href: "/today#self-care", label: "Self-care", icon: "🧘" },
+  { href: "/today#wellbeing", label: "Wellbeing Studio", icon: "🧘" },
   { href: "/growth", label: "Growth & goals", icon: "🌿" },
   { href: "/journal", label: "Notebook", icon: "📓" },
   { href: "/settings", label: "Settings", icon: "⚙️" },
