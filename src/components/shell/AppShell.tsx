@@ -35,7 +35,8 @@ const ROOMS = [
   { href: "/life#year-in-colour", label: "Year in colour", icon: "🎨" },
   { href: "/life#travel", label: "Travel", icon: "✈️" },
   { href: "/life#home", label: "Home", icon: "🏠" },
-  { href: "/today#self-care", label: "Self-care", icon: "🧘" },
+  { href: "/today#wellbeing", label: "Wellbeing Studio", icon: "🧘" },
+  { href: "/life#vision-board", label: "Vision board", icon: "✨" },
   { href: "/growth", label: "Growth & goals", icon: "🌿" },
   { href: "/journal", label: "Notebook", icon: "📓" },
   { href: "/settings", label: "Settings", icon: "⚙️" },
@@ -44,10 +45,10 @@ const ROOMS = [
 export default function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const reduce = useReducedMotion();
-  const { theme } = usePlanner();
+  const { theme, state } = usePlanner();
 
   return (
-    <div data-theme={theme} className="shell">
+    <div data-theme={theme} data-palette={state.bloom.palette} data-landscape={state.bloom.landscape} className="shell">
       <AmbientBackground />
       <a className="skip-link" href="#main">Skip to content</a>
       <aside className="bloom-sidebar" aria-label="Rooms">

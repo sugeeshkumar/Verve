@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/primitives";
 import { fromKey, lifeBalance, nextPlanDate, uid } from "@/lib/store";
 import BloomRooms from "./BloomRooms";
+import BloomVision from "./BloomVision";
 
 const CATEGORIES = [
   "🍚 Food", "🚌 Travel", "🏠 Home", "🛍️ Shopping", "🎬 Fun",
@@ -480,6 +481,7 @@ export default function LifeView() {
         </Card>
       </Reveal>
       <BloomRooms />
+      <BloomVision />
     </>
   );
 }
