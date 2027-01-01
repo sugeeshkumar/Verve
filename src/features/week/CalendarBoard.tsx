@@ -31,6 +31,10 @@ export default function CalendarBoard() {
   const [anchor, setAnchor] = useState(todayKey); // any day in shown period
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [quick, setQuick] = useState("");
+  const [stickerEmoji, setStickerEmoji] = useState("⭐");
+  const [stickerText, setStickerText] = useState("");
+  const [placing, setPlacing] = useState(false);
+  const [moveMode, setMoveMode] = useState(false);
   const [drag, setDrag] = useState<{
     id: string; dx: number; dy: number; moved: boolean;
   } | null>(null);
@@ -89,6 +93,12 @@ export default function CalendarBoard() {
     if ((e.target as HTMLElement).closest(".cal-event")) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const min = snap30(START_HOUR * 60 + ((e.clientY - rect.top) / HOUR_PX) * 60);
+    if (placing) { addSticker(dateKey); return; }
+    if (moveMode && selectedId) {
+      patch((st) => { const t = st.events.find((x) => x.id === selectedId);
+        if (t) { t.date = dateKey; t.startMin = min; } return st; });
+      setMoveMode(false); return;
+    }
     addEvent({ title: "New event", date: dateKey, startMin: min, durationMin: 60, color: "sage" });
   };
 
@@ -129,6 +139,25 @@ export default function CalendarBoard() {
     window.addEventListener("pointerup", up);
   };
 
+  const addSticker = (dateKey: string) => {
+    patch((st) => { st.bloom.stickers.push({ id: uid(), date: dateKey, emoji: stickerEmoji || "⭐", text: stickerText.trim() }); return st; });
+    setPlacing(false); setStickerText("");
+  };
+  const stickersOn = (key: string) => state.bloom.stickers.filter((x) => x.date === key);
+  const stickerChip = (st: { id: string; emoji: string; text: string }) => (
+    <span key={st.id} className="cal-sticker" draggable title="Drag to another day"
+      onDragStart={(e) => e.dataTransfer.setData("text/sticker", st.id)}
+      onPointerDown={(e) => e.stopPropagation()}>
+      {st.emoji} {st.text}
+      <button aria-label={`Delete sticker ${st.text || st.emoji}`}
+        onClick={() => patch((s) => { s.bloom.stickers = s.bloom.stickers.filter((x) => x.id !== st.id); return s; })}>✕</button>
+    </span>
+  );
+  const dropSticker = (dateKey: string) => (e: React.DragEvent) => {
+    e.preventDefault();
+    const id = e.dataTransfer.getData("text/sticker"); if (!id) return;
+    patch((st) => { const t = st.bloom.stickers.find((x) => x.id === id); if (t) t.date = dateKey; return st; });
+  };
   const selected = state.events.find((e) => e.id === selectedId) ?? null;
   const patchEvent = (fn: (e: CalEvent) => void) =>
     patch((s) => { const t = s.events.find((x) => x.id === selectedId); if (t) fn(t); return s; });
@@ -151,7 +180,7 @@ export default function CalendarBoard() {
 
   return (
     <Card className="calendar-card">
-      <SectionHeading title="Calendar" hint="Tap a slot to add · drag a block to move it." />
+      <SectionHeading title="Calendar" hint="Tap a slot to add · drag a block to move it · stickers below." />
       <div className="cal-toolbar">
         <div className="cal-views" role="tablist" aria-label="Calendar view">
           {(["day", "week", "month"] as View[]).map((v) => (
@@ -183,6 +212,18 @@ export default function CalendarBoard() {
         <Button onClick={quickAdd}>Add</Button>
       </div>
 
+      <div className="cal-quick" aria-label="Agenda stickers">
+        <span aria-hidden="true">🏷️ Stickers</span>
+        {["⭐", "🌸", "💜", "🎉", "✈️", "💪"].map((em) => (
+          <button key={em} className={stickerEmoji === em ? "chip sel" : "chip"} aria-pressed={stickerEmoji === em}
+            onClick={() => setStickerEmoji(em)}>{em}</button>
+        ))}
+        <input value={stickerText} onChange={(e) => setStickerText(e.target.value)}
+          placeholder="Sticker note (optional)" aria-label="Sticker note" />
+        <Button variant={placing ? undefined : "ghost"} aria-pressed={placing}
+          onClick={() => setPlacing((v) => !v)}>{placing ? "Tap a day to place…" : "Place sticker"}</Button>
+      </div>
+
       {view === "month" ? (
         <div className="cal-month">
           {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
@@ -195,7 +236,8 @@ export default function CalendarBoard() {
             return (
               <button key={key}
                 className={`cal-month-day${inMonth ? "" : " out"}${key === todayKey ? " today" : ""}`}
-                onClick={() => { setAnchor(key); setView("day"); }}>
+                onDragOver={(e) => e.preventDefault()} onDrop={dropSticker(key)}
+                onClick={() => { if (placing) { addSticker(key); return; } setAnchor(key); setView("day"); }}>
                 <span className="cal-month-num">{fromKey(key).getDate()}</span>
                 {plans.map((p) => <span key={p.id} className="cal-month-chip plan">🗓 {p.title}</span>)}
                 {workoutsOnDay(state.gym, key).map((w, i) => (
@@ -209,6 +251,7 @@ export default function CalendarBoard() {
                     {fmtTime(e.startMin)} {e.title}
                   </span>
                 ))}
+                {stickersOn(key).map(stickerChip)}
                 {evs.length > 3 && <span className="cal-month-more">+{evs.length - 3} more</span>}
               </button>
             );
@@ -221,17 +264,20 @@ export default function CalendarBoard() {
             {dayKeys.map((key) => (
               <button key={key}
                 className={`cal-dayhead${key === todayKey ? " today" : ""}`}
-                onClick={() => { setAnchor(key); setView("day"); }}>
+                onDragOver={(e) => e.preventDefault()} onDrop={dropSticker(key)}
+                onClick={() => { if (placing) { addSticker(key); return; } setAnchor(key); setView("day"); }}>
                 <span>{fromKey(key).toLocaleDateString("en-IN", { weekday: "short" })}</span>
                 <strong>{fromKey(key).getDate()}</strong>
               </button>
             ))}
             <div className="cal-allday-label">All day</div>
             {dayKeys.map((key) => (
-              <div key={key} className="cal-allday">
+              <div key={key} className="cal-allday" onDragOver={(e) => e.preventDefault()} onDrop={dropSticker(key)}
+                onClick={() => { if (placing) addSticker(key); }}>
                 {plansForDay(state, key).map((p) => (
                   <span key={p.id} className="cal-plan-chip">🗓 {p.title}</span>
                 ))}
+                {stickersOn(key).map(stickerChip)}
                 {workoutsOnDay(state.gym, key).map((w, i) => (
                   <Link key={`w${i}`} href="/gym/progress" className="cal-workout-chip"
                     aria-label={`Workout done: ${w.title}, ${w.sets} sets. Open Gym progress`}>
@@ -247,6 +293,7 @@ export default function CalendarBoard() {
             </div>
             {dayKeys.map((key) => (
               <div key={key} className="cal-daycol" style={{ height: GRID_H }}
+                onDragOver={(e) => e.preventDefault()} onDrop={dropSticker(key)}
                 onPointerDown={tapSlotDown}
                 onPointerUp={(e) => tapSlotUp(key, e)}
                 onPointerCancel={() => { tapStart.current = null; }}>
@@ -313,6 +360,10 @@ export default function CalendarBoard() {
                 onClick={() => patchEvent((t) => { t.color = c.id; })} />
             ))}
           </div>
+          <Button variant={moveMode ? undefined : "ghost"} aria-pressed={moveMode}
+            onClick={() => setMoveMode((v) => !v)}>{moveMode ? "Tap new slot…" : "Tap to move"}</Button>
+          <Button variant="ghost" onClick={() => patchEvent((t) => { t.date = addDays(t.date, -1); })}>← Day</Button>
+          <Button variant="ghost" onClick={() => patchEvent((t) => { t.date = addDays(t.date, 1); })}>Day →</Button>
           <Button variant="ghost" onClick={() => patchEvent((t) => { t.done = !t.done; })}>
             {selected.done ? "Reopen" : "Done ✓"}
           </Button>

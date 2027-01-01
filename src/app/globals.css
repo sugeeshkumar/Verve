@@ -1395,3 +1395,23 @@ nav.tabs{background:rgba(20,14,36,.92);border-color:var(--line)}
 .library-plank{background:linear-gradient(180deg,#8a5a34,#5d3a1e)!important;height:12px;border-radius:3px;box-shadow:0 6px 12px rgba(0,0,0,.4)}
 .lamp-glow{box-shadow:0 0 42px 10px rgba(242,193,78,.35) inset}
 @media(prefers-reduced-motion:reduce){.bloom-flower .fl{transition:none}}
+
+/* Bloom B4: palettes, landscapes, vision, stickers, lit goals */
+[data-palette="rose"]{--accent:#f29bb8}[data-palette="ocean"]{--accent:#8ec5ff}
+[data-palette="forest"]{--accent:#7ee2a8}[data-palette="amber"]{--accent:#f2c14e}
+[data-palette="berry"]{--accent:#e879c6}[data-palette="sky"]{--accent:#7dd3d8}
+[data-palette="peach"]{--accent:#f2a65a}
+[data-landscape="sea"] .bloom-hero{background:linear-gradient(180deg,#3a6ea7,#8ec5d8 58%,#2e5a52)}
+[data-landscape="mountain"] .bloom-hero{background:linear-gradient(180deg,#4a3a6b,#c98a7a 58%,#3a4a3a)}
+[data-landscape="meadow"] .bloom-hero{background:linear-gradient(180deg,#6db3e8,#f6e3a0 58%,#6d9a52)}
+[data-landscape="aurora"] .bloom-hero{background:linear-gradient(180deg,#100b2e,#2e7a6b 58%,#1d2e1d)}
+.vision-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.vision-card{position:relative;border:1px solid var(--line);border-radius:16px;padding:14px;background:var(--surface)}
+.vision-card img{width:100%;height:110px;object-fit:cover;border-radius:10px}
+.vision-emoji{font-size:38px}.vision-card p{color:var(--muted);font-size:13px}
+.vision-card .iconbtn{position:absolute;top:6px;right:6px}
+.landscape-pick{min-height:64px;border-radius:14px;border:2px solid transparent;color:#fff;font:inherit;font-weight:650;cursor:pointer;text-shadow:0 1px 5px rgba(0,0,0,.5)}
+.landscape-pick.sel{border-color:#fff}
+.cal-sticker{display:inline-flex;gap:3px;align-items:center;background:rgba(242,193,78,.22);border:1px dashed rgba(242,193,78,.7);border-radius:99px;padding:2px 7px;font-size:11.5px;cursor:grab;touch-action:manipulation}
+.cal-sticker button{background:none;border:0;color:inherit;cursor:pointer;padding:0}
+.goal-lit{border-radius:16px;transition:box-shadow .4s}

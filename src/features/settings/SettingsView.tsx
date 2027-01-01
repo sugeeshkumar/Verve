@@ -13,6 +13,7 @@ import {
   Button, Card, PageHeading, Reveal, SectionHeading,
 } from "@/components/ui/primitives";
 import { THEMES, uid } from "@/lib/store";
+import { LANDSCAPES, PALETTES } from "@/lib/bloom";
 
 const HABIT_ICONS = ["🌱", "☀️", "🚶", "💻", "📖", "🧹", "🌙", "💧", "🏃", "🧘", "🎹", "✍️"];
 
@@ -122,6 +123,31 @@ export default function SettingsView() {
             </select>
           </Card>
         </Reveal>
+
+        <Reveal><Card>
+          <SectionHeading title="Bloom palettes & landscapes 🎨"
+            hint="Extra luminous palettes and hero landscapes. Your 5 themes above stay exactly as they are." />
+          <div className="row" role="group" aria-label="Bloom palette">
+            {PALETTES.map((pal) => (
+              <button key={pal.id} className={state.bloom.palette === pal.id ? "chip sel" : "chip"}
+                aria-pressed={state.bloom.palette === pal.id}
+                onClick={() => patch((st) => { st.bloom.palette = pal.id; return st; })}>
+                <span style={{ display: "inline-block", width: 11, height: 11, borderRadius: 99, background: pal.accent, marginRight: 5 }} />
+                {pal.name}
+              </button>
+            ))}
+          </div>
+          <div className="vision-grid" style={{ marginTop: 12 }} role="group" aria-label="Bloom landscape">
+            {LANDSCAPES.map((land) => (
+              <button key={land.id} aria-pressed={state.bloom.landscape === land.id}
+                className={state.bloom.landscape === land.id ? "landscape-pick sel" : "landscape-pick"}
+                style={{ background: land.css }}
+                onClick={() => patch((st) => { st.bloom.landscape = land.id; return st; })}>
+                {land.name}
+              </button>
+            ))}
+          </div>
+        </Card></Reveal>
 
         <Reveal>
           <Card>

@@ -4,6 +4,7 @@
 // (covers, progress, ratings, notes), and Learning: skills with study
 // sessions and gentle achievements. All on the v2 fields from Phase 1.
 
+import { goalGlow } from "@/lib/bloom";
 import { useState } from "react";
 import { usePlanner } from "@/components/planner/PlannerProvider";
 import {
@@ -56,7 +57,7 @@ export default function GrowthView() {
       <Reveal>
         <Card>
           <SectionHeading
-            title="Goals"
+            title="Light-up goals ✨"
             hint={`${activeGoals.length} active. Titles, targets and milestones are editable — tap and type.`}
           />
           {activeGoals.length === 0 && (
@@ -66,7 +67,7 @@ export default function GrowthView() {
             const doneMs = g.milestones.filter((m) => m.done).length;
             const complete = g.milestones.length > 0 && doneMs === g.milestones.length;
             return (
-              <div key={g.id} className="item" style={{ alignItems: "flex-start" }}>
+              <div key={g.id} className="item goal-lit" style={{ alignItems: "flex-start", boxShadow: `0 0 ${goalGlow(g) / 3}px rgba(242,193,78,${goalGlow(g) / 160})`, borderColor: goalGlow(g) ? "rgba(242,193,78,.55)" : undefined }}>
                 <div className="grow">
                   <div className="row" style={{ gap: 6 }}>
                     {complete && <span aria-hidden="true">🌳</span>}
@@ -115,7 +116,7 @@ export default function GrowthView() {
                         label={`Goal progress ${doneMs} of ${g.milestones.length} milestones`}
                       />
                       <div className="meta" style={{ marginTop: 5 }}>
-                        {doneMs}/{g.milestones.length} milestones
+                        ✨ {goalGlow(g)}% lit · {doneMs}/{g.milestones.length} steps — each step lights the goal
                         {complete ? " · complete — archive it with pride 🎉" : ""}
                       </div>
                     </div>
